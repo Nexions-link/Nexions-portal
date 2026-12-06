@@ -1,0 +1,18 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18253d"><title>Семь столиц · NexBoardGame</title>
+<link rel="stylesheet" href="/game.css"><script defer src="/ui.js"></script>
+</head><body>
+<header class="top"><div class="wrap top-inner"><a href="https://nexions.ru/nbg/" class="brand">N<span>ex</span>BoardGame</a><button type="button" class="secondary" id="open-rules">Как играть</button></div></header>
+<main class="wrap">
+<section id="landing" class="hero"><div class="hero-text"><span class="overline">КАРТОЧНАЯ СТРАТЕГИЯ · 3–7 ИГРОКОВ</span><h1>Семь <br>столиц</h1><p>Проведите свой город через три эпохи. Торгуйте с соседями, развивайте науку и возведите свой памятник.</p></div>
+<form id="entry" class="entry"><h2>Соберите друзей</h2><label>Ваш ник<input name="nick" autocomplete="nickname" minlength="2" maxlength="20" required placeholder="Как вас назвать?"></label><label>Код стола <span>если вас пригласили</span><input name="code" autocomplete="off" maxlength="6" spellcheck="false" autocapitalize="characters" placeholder="Например, A4RF6J"></label><div class="entry-buttons"><button type="submit" data-mode="create" class="primary">Создать стол</button><button type="submit" data-mode="join" class="secondary">Войти</button></div></form></section>
+<p id="alert" role="status" hidden></p>
+<section id="room" hidden><div class="panel room-bar"><div><small class="overline">СТОЛ <span id="room-code"></span></small><h2 id="room-title">Зал совета</h2></div><div class="row"><button id="copy" class="secondary">Скопировать приглашение</button><button id="leave" class="secondary">Выйти</button></div></div><div id="room-content"></div></section>
+</main>
+<dialog id="rules-dialog"><article><div class="row spread"><h2>Как играть</h2><button id="close-rules" class="secondary">Закрыть</button></div>
+<p><strong>Цель:</strong> набрать больше всех очков за три эпохи. При равном счёте сравнивается запас монет. Если совпали и монеты, победа общая.</p>
+<h3>Один ход</h3><ol><li>Тайно выберите одну карту: постройте здание, отдайте карту под следующий этап памятника или продайте за 3 монеты.</li><li>Все выбранные действия разыгрываются одновременно. Передаваемые монеты и новый доход можно тратить со следующего хода.</li><li>Оставшиеся карты переходят соседу слева в I и III эпохах, справа во II. На шестом ходу обычный остаток сбрасывается без оплаты.</li></ol>
+<h3>Строительство и торговля</h3><p>Ресурсы не исчезают. Каждый символ производства можно использовать один раз за ход. Соседи продают стартовый ресурс, сырьё и ремесленные товары за 2 монеты за единицу, если у вас нет скидки. Новые ресурсы работают со следующего хода. Цепочка позволяет возвести связанное здание бесплатно. Повторять одинаковые здания нельзя.</p>
+<h3>Совет и летопись</h3><p>После каждой эпохи сравните силу с обоими соседями. Победа приносит 1, 3 или 5 очков по эпохам, поражение стоит 1 очко, ничья ничего не меняет. В конце суммируются памятник, монеты, конфликты, здания, торговля, наука и гильдии. В науке каждый вид символа даёт квадрат количества, а каждая полная тройка добавляет 7 очков.</p></article></dialog>
+<footer class="wrap footer">NexBoardGame / Семь столиц <span>Онлайн-стол для друзей</span></footer></body></html>
