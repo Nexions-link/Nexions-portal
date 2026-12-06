@@ -1,11 +1,10 @@
 import http from 'node:http';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const bounded = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 const clean = value => typeof value === 'string' ? value.normalize('NFKC').trim().replace(/\s+/gu, ' ') : '';
 const asciiControl = /[\p{Cc}\p{Cf}]/u;
-const digest = value => createHash('sha256').update(value).digest();
 const count = value => Array.from(value).length;
 
 class ApiError extends Error {
@@ -60,17 +59,11 @@ function send(res, status, value) {
 
 /** A single Render instance is the source of truth for this first lobby. */
 export function createLobby({
-  invite,
   origins = ['https://nexions.ru'],
   now = () => Date.now(),
   onlineMs = 45_000,
   sessionMs = 12 * 60 * 60 * 1000,
 } = {}) {
-  if (typeof invite !== 'string' || invite.length < 24 || invite.length > 200 ||
-      !/^[A-Za-z0-9._~-]+$/.test(invite)) {
-    throw new Error('NBG_INVITE must be 24–200 URL-safe characters.');
-  }
-  const expectedInvite = digest(invite);
   const allow = new Set(origins);
   for (const origin of allow) {
     const url = new URL(origin);
@@ -165,8 +158,6 @@ export function createLobby({
       }
       if (++loginAttempts > 90) fail(429, 'rate_limited');
       const body = await json(req);
-      if (typeof body.invite !== 'string' || body.invite.length > 200 ||
-          !timingSafeEqual(expectedInvite, digest(body.invite))) fail(403, 'invalid_invite');
       const name = clean(body.nick);
       if (count(name) < 2 || count(name) > 20 || asciiControl.test(name)) fail(400, 'invalid_nickname');
       sweep(at);
@@ -245,7 +236,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(process.env.PORT ?? 10000);
   if (!bounded(port, 1, 65535)) throw new Error('PORT must be a valid port number.');
   const server = createLobby({
-    invite: process.env.NBG_INVITE,
     origins: (process.env.NBG_ORIGINS ?? 'https://nexions.ru').split(',').map(x => x.trim()).filter(Boolean),
   });
   server.listen(port, '0.0.0.0', () => console.log('NexBoardGame lobby listening on port', port));

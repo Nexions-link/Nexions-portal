@@ -4,11 +4,10 @@ import { once } from 'node:events';
 import { createLobby } from './server.mjs';
 
 const origin = 'https://nexions.ru';
-const invite = 'test-secret-not-a-real-invite-2026';
 
 async function fixture(t) {
   let time = Date.UTC(2026, 11, 6);
-  const server = createLobby({ invite, origins: [origin], now: () => time });
+  const server = createLobby({ origins: [origin], now: () => time });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -24,7 +23,7 @@ async function fixture(t) {
     const text = await response.text();
     return { status: response.status, headers: response.headers, result: text ? JSON.parse(text) : null };
   };
-  const login = async (nick, salt = invite) => request('/api/login', { data: { nick, invite: salt } });
+  const login = async nick => request('/api/login', { data: { nick } });
   return { request, login, advance: delta => { time += delta } };
 }
 
@@ -56,12 +55,12 @@ test('two independent sessions share player presence, messages, and room state',
   assert.equal((await request('/api/state', { token: alice.token })).status, 401);
 });
 
-test('public health is non-sensitive; wrong origin, wrong invite, missing token and duplicate names are blocked', async t => {
+test('nick-only login works; public health, allowed origin, bearer and unique names are enforced', async t => {
   const { request, login } = await fixture(t);
   const { result: health } = await request('/health');
   assert.deepEqual(health, { ok: true, service: 'nexboardgame-lobby', version: 1 });
   const denied = await request('/api/login', {
-    from: 'https://not-nexions.example', data: { nick: 'Зоя', invite },
+    from: 'https://not-nexions.example', data: { nick: 'Зоя' },
   });
   assert.equal(denied.status, 403);
   assert.equal(denied.headers.get('access-control-allow-origin'), null);
@@ -69,7 +68,7 @@ test('public health is non-sensitive; wrong origin, wrong invite, missing token 
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
   assert.match(preflight.headers.get('access-control-allow-headers'), /Authorization/);
-  assert.equal((await login('Зоя', 'incorrect')).result.error, 'invalid_invite');
+  assert.equal((await login(' ')).result.error, 'invalid_nickname');
   assert.equal((await request('/api/state')).status, 401);
   assert.equal((await login('Зоя')).status, 200);
   assert.equal((await login('  ЗОЯ ')).result.error, 'nickname_taken');
