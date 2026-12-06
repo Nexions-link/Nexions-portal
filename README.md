@@ -19,9 +19,10 @@ Authenticated endpoints use `Authorization: Bearer <token>`.
 | POST /api/chat | `{text}`, 240 chars max | State |
 | POST /api/rooms | `{name,max}`, name 1–28 chars, max integer 2–5 | State (host auto-joins) |
 | POST /api/join | `{roomId}` | State |
+| POST /api/room-game | `{roomId,code}`, exactly 6 uppercase ASCII letters or digits 2–9, or empty to clear | State; seated members only |
 | POST /api/leave | none | State |
 | POST /api/logout | none | HTTP 204 |
  
-State: `{players:[{id,name,roomId}],messages:[{id,name,text,at}],rooms:[{id,name,max,members:[{id,name}]}]}`. Timestamps use ISO UTC; when not seated, `roomId` is null. A room with no active seats disappears. Poll state about every 3 seconds (45-second online expiry); use text rendering, not HTML, for remote names and messages.
+State: `{players:[{id,name,roomId}],messages:[{id,name,text,at}],rooms:[{id,name,max,gameCode,members:[{id,name}]}]}`. Timestamps use ISO UTC; when not seated, `roomId` is null. A room with no active seats disappears. `gameCode` is null until a member attaches an existing game code; the API does not launch or connect to a game. Poll state about every 3 seconds (45-second online expiry); use text rendering, not HTML, for remote names and messages.
  
-Error body `{error}`. Main codes: `invalid_nickname`, `nickname_taken`, `unauthorized`, `origin_forbidden`, `room_not_found`, `room_full`, `invalid_room`, `too_many_rooms`, `invalid_message`, `lobby_full`, `rate_limited`. Request validation can also return `invalid_json`, `json_required`, and `body_too_large`.
+Error body `{error}`. Main codes: `invalid_nickname`, `nickname_taken`, `unauthorized`, `origin_forbidden`, `room_not_found`, `room_full`, `invalid_room`, `invalid_game_code`, `room_membership_required`, `too_many_rooms`, `invalid_message`, `lobby_full`, `rate_limited`. Request validation can also return `invalid_json`, `json_required`, and `body_too_large`.

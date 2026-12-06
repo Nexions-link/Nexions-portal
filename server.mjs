@@ -103,7 +103,7 @@ export function createLobby({
       players: [...sessions.values()].filter(s => active(s, at)).map(s => ({ ...who(s), roomId: s.roomId })),
       messages,
       rooms: [...rooms.values()].map(r => ({
-        id: r.id, name: r.name, max: r.max, members: [...r.members].map(who),
+        id: r.id, name: r.name, max: r.max, gameCode: r.gameCode, members: [...r.members].map(who),
       })),
     };
   }
@@ -194,7 +194,7 @@ export function createLobby({
       if (rooms.size >= limits.maxRooms) fail(409, 'too_many_rooms');
       leave(session);
       const id = randomUUID();
-      rooms.set(id, { id, name, max, members: new Set([session]) });
+      rooms.set(id, { id, name, max, gameCode: null, members: new Set([session]) });
       session.roomId = id;
     } else if (pathname === '/api/join' && method === 'POST') {
       limited(session, 'tableChanges', at, 10, 30_000);
@@ -207,6 +207,16 @@ export function createLobby({
         room.members.add(session);
         session.roomId = room.id;
       }
+    } else if (pathname === '/api/room-game' && method === 'POST') {
+      limited(session, 'tableChanges', at, 10, 30_000);
+      const body = await json(req);
+      const room = rooms.get(body.roomId);
+      if (!room) fail(404, 'room_not_found');
+      if (session.roomId !== room.id || !room.members.has(session)) fail(403, 'room_membership_required');
+      if (typeof body.code !== 'string' || (body.code !== '' && !/^[A-Z2-9]{6}$/.test(body.code))) {
+        fail(400, 'invalid_game_code');
+      }
+      room.gameCode = body.code || null;
     } else if (pathname === '/api/leave' && method === 'POST') {
       limited(session, 'tableChanges', at, 10, 30_000);
       leave(session);

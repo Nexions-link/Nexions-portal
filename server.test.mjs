@@ -55,6 +55,27 @@ test('two independent sessions share player presence, messages, and room state',
   assert.equal((await request('/api/state', { token: alice.token })).status, 401);
 });
 
+test('only seated members can attach or clear the existing game code', async t => {
+  const { request, login } = await fixture(t);
+  const a = (await login('Алиса')).result;
+  const b = (await login('Борис')).result;
+  const c = (await login('Вера')).result;
+  const created = (await request('/api/rooms', { token: a.token, data: { name: 'Пятница', max: 3 } })).result.rooms[0];
+  const roomId = created.id;
+  assert.equal(created.gameCode, null);
+  await request('/api/join', { token: b.token, data: { roomId } });
+  assert.equal((await request('/api/room-game', { data: { roomId, code: 'A48CDE' } })).status, 401);
+  assert.equal((await request('/api/room-game', { token: c.token, data: { roomId, code: 'A48CDE' } })).result.error, 'room_membership_required');
+  assert.equal((await request('/api/room-game', { token: b.token, data: { roomId, code: 'a48cde' } })).result.error, 'invalid_game_code');
+  const shared = (await request('/api/room-game', { token: b.token, data: { roomId, code: 'A48CDE' } })).result;
+  assert.deepEqual(shared.rooms[0].members, [a.player, b.player]);
+  assert.equal(shared.rooms[0].gameCode, 'A48CDE');
+  assert.equal((await request('/api/state', { token: a.token })).result.rooms[0].gameCode, 'A48CDE');
+  await request('/api/leave', { token: b.token, method: 'POST' });
+  assert.equal((await request('/api/room-game', { token: b.token, data: { roomId, code: '' } })).status, 403);
+  assert.equal((await request('/api/room-game', { token: a.token, data: { roomId, code: '' } })).result.rooms[0].gameCode, null);
+});
+
 test('nick-only login works; public health, allowed origin, bearer and unique names are enforced', async t => {
   const { request, login } = await fixture(t);
   const { result: health } = await request('/health');
