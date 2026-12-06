@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {makeServer} from './server.mjs';
+test('three independent room sessions, truthful presence, hidden roles, stale move rejection and reconnection',async t=>{
+ let clock=100_000;const server=makeServer({now:()=>clock});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());const base='http://127.0.0.1:'+server.address().port;
+ const call=async (path,options={},code=200)=>{
+  const headers={Accept:'application/json',...(options.token?{Authorization:'Bearer '+options.token}:{}),...(options.origin?{Origin:options.origin}:{}),...(options.data?{'Content-Type':'application/json'}:{})};
+  const r=await fetch(base+path,{method:options.data?'POST':'GET',headers,body:options.data?JSON.stringify(options.data):undefined});
+  assert.equal(r.status,code,path);return r.json();
+ };
+ await call('/health');
+ const a=await call('/api/create',{data:{nick:'Штольня'}},201);
+ await call('/api/start',{data:{},token:a.token},409);
+ const c=a.state.code,b=await call('/api/join',{data:{nick:'Рудник',code:c}});
+ const d=await call('/api/join',{data:{nick:'Глубина',code:c}});
+ await call('/api/join',{data:{nick:'рудник',code:c}},409);
+ await call('/api/state',{},401);
+ await call('/api/state',{token:a.token,origin:'https://example.net'},403);
+ await call('/api/start',{data:{},token:b.token},403);
+ const started=await call('/api/start',{data:{first:d.state.you},token:a.token});
+ assert.equal(started.game.turn,d.state.you);assert.equal(started.game.you.hand.length,6);
+ assert.ok(started.game.seats.every(p=>!('role'in p)&&!('hand'in p)));
+ assert.ok(started.game.board.filter(r=>r.type==='goal').every(r=>!('content'in r)));
+ const personal=await call('/api/state',{token:d.token});
+ assert.equal(personal.game.you.id,d.state.you);assert.notDeepEqual(personal.game.you.hand,started.game.you.hand);
+ const cmd={revision:personal.revision,command:{type:'pass',card:personal.game.you.hand[0].uid}};
+ const stale=await call('/api/move',{data:{...cmd,revision:0},token:d.token},409);assert.equal(stale.error,'state_changed');
+ await call('/api/move',{data:cmd,token:a.token},409);
+ const moved=await call('/api/move',{data:cmd,token:d.token});assert.equal(moved.game.turn,a.state.you);
+ const sameToken=await call('/api/state',{token:d.token});assert.equal(sameToken.revision,moved.revision);
+ clock+=41000;
+ const active=await call('/api/state',{token:a.token});assert.equal(active.members.find(x=>x.id===d.state.you).online,false);
+ await call('/api/state',{token:d.token});const back=await call('/api/state',{token:a.token});assert.equal(back.members.find(x=>x.id===d.state.you).online,true);
+});
