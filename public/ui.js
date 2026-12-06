@@ -97,7 +97,8 @@ q('#copy').addEventListener('click',async()=>{
  catch{say('Ссылка для друзей: '+u.href,true);}
 });
 q('#leave').addEventListener('click',()=>run(async()=>{
- await request('/api/leave',{});noSession();replaceUrl(null);
+ if(state.game?.phase!=='finished')await request('/api/leave',{});
+ noSession();form.elements.code.value='';replaceUrl(null);
 }));
 async function move(kind,extras={}){
  return run(async()=>apply(await request('/api/move',{window:state.game.window,command:{kind,...extras}})));
@@ -233,7 +234,9 @@ function render(){
  q('#landing').hidden=!!state;room.hidden=!state;
  for(const b of form.querySelectorAll('button'))b.disabled=busy;
  if(!state){out.replaceChildren();return;}
- q('#room-code').textContent=state.code;q('#leave').hidden=!!state.game;
+ q('#room-code').textContent=state.code;
+ q('#leave').hidden=!!state.game&&state.game.phase!=='finished';
+ q('#leave').textContent=state.game?.phase==='finished'?'Новая партия':'Выйти';
  const g=state.game;
  if(!g){out.replaceChildren(renderLobby());return;}
  if(!catalog){out.replaceChildren(text('Загружаем карты…'));return;}
