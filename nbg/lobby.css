@@ -9,3 +9,4 @@
 .game-body h3{margin:4px 0;font-family:Georgia,serif;font-size:clamp(25px,4vw,36px);line-height:1.04;letter-spacing:-.03em}.game-body p{margin:6px 0;color:#e5e9d8;font-size:14px}
 .game-meta{display:flex;gap:8px;flex-wrap:wrap;color:#f5ddbd;font-size:13px;margin:6px 0}.game-meta span{display:inline-flex;align-items:center;gap:4px}.game-meta svg{width:15px;height:15px}
 .game-open{display:inline-flex;align-items:center;background:#f0c482;color:#352917;border:1px solid #ffcf8c;border-radius:8px;min-height:44px;padding:6px 10px;text-decoration:none;font-size:14px;font-weight:800;margin-top:3px}.game-open:hover{background:#ffdb9c}
+.library-game.capitals{background:#24324c;border-color:#516a72}.library-game.capitals .game-art{background:linear-gradient(90deg,#222f48fa 0%,#222f48e9 26%,#222f4870 70%,#273b3b22),url('./capitals-cover.svg') center 53%/cover}
