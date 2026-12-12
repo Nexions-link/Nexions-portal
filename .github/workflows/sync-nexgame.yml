@@ -101,6 +101,8 @@ jobs:
           rsync -a --checksum --delete \
             --exclude='/.git/' \
             --exclude='/.github/' \
+            --exclude='/node_modules/' \
+            --exclude='/solo-source/' \
             --exclude='/index.html' \
             --exclude='/account.html' \
             --exclude='/account.js' \
@@ -124,6 +126,13 @@ jobs:
           git -C "$RUNNER_TEMP/nexgame-source" rev-parse HEAD > nexgameworld/upstream-commit.txt
           test -s nexgameworld/planet-test/index.html
           test -s nexgameworld/planet-test/version.json
+          if grep -Eq '"mode"[[:space:]]*:[[:space:]]*"standalone"' nexgameworld/planet-test/version.json; then
+            test -s nexgameworld/solo-start.html
+            test -s nexgameworld/planet-test/solo/runtime.js
+            test -s nexgameworld/planet-test/solo/vendor/pglite.wasm
+            # These old network modules are not part of the standalone public client.
+            rm -f nexgameworld/planet-test/{account-session,sphere-online,connection-indicator,party-interface,player-trade-ui}.js
+          fi
           test -s nexgameworld/planet-test/planet.js
           # PC input must ship with the matching game build; do not mirror a partial release.
           test -s nexgameworld/planet-test/keyboard-movement.js
@@ -225,6 +234,9 @@ jobs:
         run: |
           set -euo pipefail
           git add -A nexgameworld atlas/index.html apple-touch-icon.png
+          if [ -f nexgameworld/planet-test/solo/build.json ]; then
+            git add -f nexgameworld/planet-test/solo
+          fi
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Portal already contains latest NexGameWorld."
