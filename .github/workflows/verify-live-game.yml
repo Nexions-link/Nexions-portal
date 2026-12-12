@@ -34,7 +34,7 @@ jobs:
           node-version: '22'
       - name: Test production release check
         run: node --test nexgameworld/ops/audit-production.test.mjs
-      - name: Verify NexGameWorld source main, published game HTML, assets, VPS (api.nexions.ru), and mirror SHA
+      - name: Verify NexGameWorld source main, published game HTML, assets, and mirror SHA
         shell: bash
         run: |
           set -euo pipefail
@@ -57,12 +57,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mode="$(node -p "require('./nexgameworld/planet-test/version.json').mode || 'legacy'")"
           for attempt in $(seq 1 16); do
             site_html="$(curl --fail --silent --show-error --location --retry 2 --max-time 20 \
                  "https://nexions.ru/nexgameworld/?p01_audit=$(date +%s)-$attempt")" || site_html=""
             # The launcher no longer blocks on stale GitHub commit markers.
             # Require its actual client-version gate and automatic retry logic.
-            if grep -Fq 'verifiedLocalVersion' <<< "$site_html" &&
+            if [ "$mode" = standalone ]; then
+              if grep -Fq 'data-ngw-entry="standalone"' <<< "$site_html" && grep -Fq 'solo-start.html' <<< "$site_html"; then
+                echo "Standalone launcher is live without an account gate."
+                exit 0
+              fi
+            elif grep -Fq 'verifiedLocalVersion' <<< "$site_html" &&
                grep -Fq 'isNewer(newest,verifiedLocalVersion)' <<< "$site_html" &&
                grep -Fq 'scheduleRetry' <<< "$site_html"; then
               echo "Production launcher verifies the playable client version and retries during publishing."

@@ -130,8 +130,11 @@ jobs:
             test -s nexgameworld/solo-start.html
             test -s nexgameworld/planet-test/solo/runtime.js
             test -s nexgameworld/planet-test/solo/vendor/pglite.wasm
+            cp .github/ngw-standalone-entry.html nexgameworld/index.html
             # These old network modules are not part of the standalone public client.
             rm -f nexgameworld/planet-test/{account-session,sphere-online,connection-indicator,party-interface,player-trade-ui}.js
+          elif grep -Fq 'data-ngw-entry="standalone"' nexgameworld/index.html; then
+            cp .github/ngw-legacy-entry.html nexgameworld/index.html
           fi
           test -s nexgameworld/planet-test/planet.js
           # PC input must ship with the matching game build; do not mirror a partial release.
@@ -287,14 +290,14 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
-          const version=JSON.parse(readFileSync('nexgameworld/planet-test/version.json','utf8')).version;
+          const {version,mode}=JSON.parse(readFileSync('nexgameworld/planet-test/version.json','utf8'));
           const html=readFileSync('nexgameworld/planet-test/index.html','utf8');
           const source=readFileSync('nexgameworld/upstream-commit.txt','utf8').trim();
           if(!/^[0-9a-f]{40}$/.test(source))throw Error('Missing mirrored source commit');
           if(!html.includes('data-build="'+version+'"'))throw Error('Game HTML/version mismatch');
           const launcher=readFileSync('nexgameworld/index.html','utf8');
-          if(!launcher.includes('newest&&isNewer(newest,verifiedLocalVersion)'))
-            throw Error('Strict production version gate was removed');
+          if(mode==='standalone'?!launcher.includes('data-ngw-entry="standalone"'):!launcher.includes('newest&&isNewer(newest,verifiedLocalVersion)'))
+            throw Error('Game launcher does not match the canonical mode');
           console.log('Mirror staged for public deployment:',version,source);
           console.log('Public site remains gated until GitHub Pages and verify-live-game checks succeed.');
           JS
