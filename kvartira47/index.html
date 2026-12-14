@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, лето 1998 года. Загляните в бабушкину квартиру в небольшой 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -34,6 +34,7 @@
   <div id="reticle"></div>
   <div id="joy"><i></i></div>
   <button id="action" hidden><span class="desktop">E</span><svg class="touch"><use href="#hand"/></svg><b></b></button>
+  <div id="carry" aria-live="polite" hidden></div>
   <div id="toast" role="status"></div><div id="tip"></div>
  </div>
  <div id="front">
@@ -42,7 +43,7 @@
   <div id="motes" aria-hidden="true"></div>
   <div id="brand"><svg viewBox="0 0 34 32"><path d="M2 28V4l30 24V4M10 28V11l14 10V4" stroke-width="2.4"/></svg>NEXIONS</div>
   <div id="login">
-   <div class="city">Санкт-Петербург <i></i> Лето 1998</div>
+   <div class="city">Санкт-Петербург <i></i> 1998 год</div>
    <h1>Квартира <span><svg><use href="#flourish"/></svg>47<svg><use href="#flourish"/></svg></span></h1>
    <div class="fields">
     <button id="enter" class="gold" type="button"><svg><use href="#key"/></svg><span>Войти в квартиру</span></button>
@@ -65,12 +66,12 @@
     <div class="desktop">
      <p><kbd>W A S D</kbd> для ходьбы. Стрелки вверх и вниз для шага, влево и вправо для поворота.</p>
      <p>Зажмите кнопку мыши и потяните для обзора. Щелчок по свободному месту закрепляет курсор в игре.</p>
-     <p>Подойдите к предмету и нажмите <kbd>E</kbd> или щёлкните по нему.</p>
+     <p>Подойдите к предмету и нажмите <kbd>E</kbd> или щёлкните по нему. Чашку или банку можно взять и поставить на свободную поверхность.</p>
      <p><kbd>Esc</kbd> для паузы. <kbd>M</kbd> открывает план квартиры.</p>
     </div>
     <div class="touch">
      <p>Ведите пальцем по джойстику слева, чтобы идти. Другой рукой проведите по экрану, чтобы осмотреться.</p>
-     <p>Подойдите к предмету и коснитесь его или кнопки с ладонью.</p>
+     <p>Подойдите к предмету и коснитесь его или кнопки с ладонью. Чтобы поставить взятую вещь, наведитесь на свободную поверхность.</p>
      <p>Коснитесь названия комнаты, чтобы открыть план квартиры.</p>
     </div>
    </div>
@@ -104,6 +105,6 @@
   </section>
  </div>
 </main>
-<script type="module" src="./game.js?v=5"></script>
+<script type="module" src="./game.js?v=6"></script>
 </body>
 </html>

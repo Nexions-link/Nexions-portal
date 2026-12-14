@@ -132,3 +132,8 @@ select{max-width:116px;color:var(--gold);padding:4px 0;background:#2c1e14;border
 #photos button{color:var(--gold);padding:10px 6px}
 #caption{font-size:15px;min-height:74px}
 #pageNumber{font-size:14px;opacity:.72}
+
+#carry{position:absolute;left:50%;bottom:calc(var(--bottom) + 56px);transform:translateX(-50%);max-width:85%;width:max-content;padding:6px 12px;border:1px solid #fff4d629;border-radius:20px;background:#1c120bbf;color:#fff4db;font-size:13px;text-align:center}
+@media (pointer:coarse),(hover:none),(max-width:560px){
+ #carry{left:auto;right:max(5vw,env(safe-area-inset-right));bottom:calc(6vh + var(--bottom) + 82px);max-width:51vw;transform:none}
+}

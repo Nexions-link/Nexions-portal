@@ -60,6 +60,8 @@ export function effect(id,on=true){
  if(!on){noise(1744,.076,.073);return}
  noise(1777,.043,.095);
  switch(id){
+ case 'pickup':tone(710,0,.065,.037,'sine',510);break;
+ case 'putdown':noise(1050,.085,.12);tone(358,0,.076,.044,'triangle',220);break;
  case 'lamp':tone(1164,0,.083,.05,'triangle',588);break;
  case 'tv':layers.tv=noise(3300,.016,0,true,'bandpass');tone(1600,0,.14,.026,'sine',721);break;
  case 'tap':layers.tap=noise(1893,.105,0,true,'bandpass');break;

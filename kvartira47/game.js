@@ -1,6 +1,6 @@
-import {makeWorld} from './world.js?v=4';
-import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=4';
-import {audioOn,begin,step,effect,quiet} from './sound.js';
+import {makeWorld} from './world.js?v=6';
+import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
+import {audioOn,begin,step,effect,quiet} from './sound.js?v=6';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 const playerRadius=.173;
 const $=s=>document.querySelector(s), id=s=>document.getElementById(s);
@@ -64,7 +64,7 @@ button.onclick=async()=>{
   id('error').textContent=view.getContext('webgl2')||view.getContext('webgl')?'Не удалось загрузить квартиру. Проверьте соединение и попробуйте ещё раз.':'Для игры нужен браузер с включённым WebGL.';
   started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
  }
- player=spawn();walk=0;foot=0;clock=0;quitTime=0;current='';states={};id('reticle').classList.remove('active');
+ player=spawn();world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;quitTime=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
  syncTime();world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
  id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
@@ -133,6 +133,7 @@ const places={
  'Прихожая':[4.29,5.705,-.018,-.116]
 };
 function visit(room){
+ if(world?.held){closeDialog();toast('Поставьте предмет, прежде чем переходить через план.',2850);return}
  const [x,z,yaw,pitch]=places[room];
  player={x,z,y:1.55,yaw,pitch};focus=null;action.hidden=true;id('reticle').classList.remove('active');
  updateRoom();backToMenu=false;closeDialog();id('tip').classList.remove('show');id('toast').classList.remove('show');
@@ -161,9 +162,19 @@ const items={
  exit:['Подойти к двери','За дверью слышны шаги. Выйти в главное меню можно через паузу.']
 };
 for(const k of circuits)items[k]=['Включить свет','','Выключить свет'];
+items.kitchen=['Включить свет на кухне','','Выключить свет на кухне'];
+const placementItem={id:'place'};
+function updateCarry(){
+ const held=world.held,tag=id('carry');tag.hidden=!held;
+ if(held)tag.textContent='В руках: '+held.label.toLowerCase();
+}
 const itemOn=k=>circuits.includes(k)?circuitOn(states,k,actual):!!states[k];
 function aim(sx=0,sy=0,loose=false){
- if(!world)return null;let best=null,score=100;
+ if(!world)return null;
+ if(world.held)return placementItem;
+ const picked=world.pickPortable(sx,sy);
+ if(picked)return {id:'portable',prop:picked};
+ let best=null,score=100;
  if(current==='Кухня'){
   const hit=world.pickFridge(sx,sy);
   if(hit)return hit;
@@ -184,17 +195,34 @@ function aim(sx=0,sy=0,loose=false){
 }
 function prompt(){
  const next=aim();
- if(focus!==next){
+ if(focus?.id!==next?.id||focus?.prop!==next?.prop){
   focus=next;action.hidden=!next;id('reticle').classList.toggle('active',!!next);
  }
- if(next){const [label,,alt]=items[next.id],value=itemOn(next.id)&&alt?alt:label;
-  const b=$('#action b');if(b.textContent!==value)b.textContent=value}
+ if(next){
+  const pair=items[next.id];
+  const value=next.id==='portable'?'Взять: '+next.prop.label.toLowerCase():next.id==='place'?'Поставить':itemOn(next.id)&&pair[2]?pair[2]:pair[0];
+  const b=$('#action b');if(b.textContent!==value)b.textContent=value;
+ }
 
 }
-function act(item=focus){
+function act(item=focus,sx=0,sy=0){
  if(!item||!active||paused||performance.now()<interactAt)return;
  interactAt=performance.now()+240;
- const k=item.id,[label,message,switchOff]=items[k];
+ const k=item.id;
+ if(k==='portable'){
+  if(world.takeProp(item.prop)){
+   updateCarry();effect('pickup');dirty=true;
+   toast('Наведитесь на свободное место и нажмите «Поставить».',3200);
+  }else toast('Подойдите ближе к предмету.',1600);
+  return;
+ }
+ if(k==='place'){
+  if(world.tryPlace(sx,sy)){
+   updateCarry();effect('putdown');dirty=true;id('toast').classList.remove('show');
+  }else toast('Поставьте на свободную ровную поверхность в пределах досягаемости.',2750);
+  return;
+ }
+ const [label,message,switchOff]=items[k];
  if(k==='album'){pageIndex=0;showPhoto();openDialog('photos');return}
  const on=switchOff?!itemOn(k):true;
  if(doors.includes(k)&&inSwing(player.x,player.z,playerRadius)){
@@ -245,8 +273,9 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view&
 view.onpointerup=e=>{
  if(lookId!==e.pointerId)return;
  if(look.moved<7&&performance.now()-look.stamp<550){
-  const t=aim(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,true);
-  if(t)act(t);
+  const sx=2*e.clientX/innerWidth-1,sy=1-2*e.clientY/innerHeight;
+  const t=aim(sx,sy,true);
+  if(t)act(t,sx,sy);
   else if(e.pointerType==='mouse'&&view.requestPointerLock&&!document.pointerLockElement){
    try{view.requestPointerLock()?.catch(()=>{})}catch{}
   }
@@ -280,6 +309,7 @@ view.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active){openD
 view.addEventListener('webglcontextrestored',()=>{id('resident').textContent='Квартира 47';dirty=true});
 function canStand(x,z){
  const r=playerRadius;
+ if(world.propBlocks(x,z,r))return false;
  if(blockedByDoor(x,z,r,states))return false;
  for(const b of world.blocks){
   const X=x-clamp(x,b[0],b[2]),Z=z-clamp(z,b[1],b[3]);

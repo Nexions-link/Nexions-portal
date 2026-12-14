@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js';
-import {circuits,circuitOn,localTime} from './time.js?v=4';
-import {doors,angleOf,pinX,pinZ,fridgeZ} from './fridge.js';
+import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
+import {circuits,circuitOn,localTime} from './time.js?v=6';
+import {doors,angleOf,pinX,pinZ,fridgeZ,inSwing} from './fridge.js';
 
 const vertexShader=`
  attribute vec2 lm;
@@ -77,7 +78,7 @@ const fragmentShader=`
   vec3 day=hasChart?texture2D(lightmap,lightCoord).rgb*2.2566:lighting;
   float electric=hasChart?texture2D(electricMap,lightCoord).r:vElectric;
   vec3 light=day*mix(vec3(.108,.118,.165),vec3(1.),sunlight)
-    +electric*power*vec3(1.58,1.26,.94);
+    +electric*power*vec3(1.43,1.21,.99);
   if(mode==2){
    vec2 h=tex-.5;
    pixel.rgb=mix(pixel.rgb,vec3(.18,.116,.085),hand(h,hands.x,.225,.04,.016));
@@ -87,14 +88,22 @@ const fragmentShader=`
   }
   vec3 base=pigment.rgb*pixel.rgb;
   vec3 N=normalize(vNorm);
+  #ifdef PORTABLE
+   // Carryable objects use the light in their present room rather than the
+   // lighting baked around their original position.
+   vec3 clothLight=normalize(vec3(.30,1.,-.51));
+   float sunFace=.48+.51*max(0.,dot(N,clothLight));
+   float lampFace=.58+.61*max(0.,dot(N,normalize(vec3(-.44,1.,.51))));
+   light=vec3(.08,.09,.13)+vec3(.79,.77,.71)*sunFace*sunlight+power*vec3(.76,.64,.53)*lampFace;
+  #endif
   #ifdef REFRIGERATOR
    bool upper=vWorld.y>1.252;
    vec3 toBulb=vec3(.565,upper?1.55:1.173,2.658)-vWorld;
    vec3 bulb=upper?vec3(.78,.89,1.):vec3(1.,.945,.799);
-   float power=upper?interiorLight.y:interiorLight.x;
+   float fridgePower=upper?interiorLight.y:interiorLight.x;
    float incidence=.46+.42*max(dot(N,normalize(toBulb)),0.);
    float occlusion=.69+.31*smoothstep(.22,.52,light.r);
-   light+=power*bulb*incidence*occlusion/(1.+dot(toBulb,toBulb)*1.15);
+   light+=fridgePower*bulb*incidence*occlusion/(1.+dot(toBulb,toBulb)*1.15);
   #endif
   vec3 V=normalize(cameraPosition-vWorld);
   float edge=pow(1.-clamp(abs(dot(N,V)),0.,1.),3.);
@@ -121,15 +130,18 @@ const fragmentShader=`
    float ceiling=pow(clamp(abs(dot(N,H)),0.,1.),15.);
    col=base*softLight+(ceiling*.095+edge*.024)*(.12+.68*power+.20*sunlight);
   }
-  if(mode==13)col*=mix(vec3(.86,.85,.82),vec3(1.1,1.04,.94),power);
+  if(mode==13)col*=vec3(1.02,1.,.96);
   if(mode==11)col=base.bgr*light*vec3(.95,1.43,.97);
   if(mode==3){
    vec3 outside=base*1.05+vec3(.285,.26,.23);
-   vec3 night=outside*vec3(.095,.135,.235)+vec3(.018,.021,.036);
+   vec3 night=outside*vec3(.129,.177,.276)+vec3(.018,.021,.036);
    col=mix(night,outside,sunlight)+twilight*outside*vec3(.14,.059,.013);
   }
   if(mode==4)col=base*max(vec3(.8,.71,.62)*(.12+.88*sunlight),light)+vec3(.18,.13,.087)*sunlight;
-  if(mode==5)col=base*(max(light.r,.67*sunlight)*.64+.055+.36*sunlight)+base*max(N.z,0.)*.28*sunlight;
+  if(mode==5){
+   float folds=.79+.26*abs(N.z);
+   col=base*max(light*folds,vec3(.11,.104,.10)*(.48+.52*sunlight));
+  }
   if(mode==6)col=base*(.145+.29*sunlight+.81*power);
   if(mode==7){
     col=mix(vec3(.115,.12,.11)+vec3(.095,.075,.05)*tex.y+glint+edge*.105,card(tex)+glint*.25,television);
@@ -152,7 +164,7 @@ const fragmentShader=`
  }`;
 const special={rugBlue:11,yard:3,lace:4,drape:5,glow:6,tv:7,glass:8,shade:9,mirrorH:10,mirrorB:10,sinkGlaze:12,rocker:13,clock:2};
 async function binary(){
- const r=await fetch('./assets/flat.bin?v=4');
+ const r=await fetch('./assets/flat.bin?v=6');
  if(!r.ok)throw Error('geometry');
  const data=await r.arrayBuffer();
  if(new Uint8Array(data)[0]!==31)return data;
@@ -170,12 +182,27 @@ export async function makeWorld(canvas,progress){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.032,38);
  const skyColor=new T.Color(),size=new T.Vector2(), time={value:0}, lamp={value:0},television={value:0},clipPlane={value:new T.Vector4(0,0,0,1)};
  const roomPower={value:new T.Vector4()},bedroomPower={value:0},sunlight={value:1},twilight={value:0},hands={value:new T.Vector3()};
- const data=await (await fetch('./assets/flat.json?v=4')).json();
+ const data=await (await fetch('./assets/flat.json?v=6')).json();
  const loader=new T.TextureLoader(), textures=new Map();
+ let yardSeason=localTime().season;
+ let activeYardRequest;
+ const yardUniform={value:null};
+ const outsideTexture=season=>loader.loadAsync('./assets/yard'+(season==='summer'?'':'-'+season)+'.webp');
+ function setYardSeason(season){
+  if(season===yardSeason||activeYardRequest===season)return;
+  activeYardRequest=season;
+  outsideTexture(season).then(t=>{
+   if(activeYardRequest!==season){t.dispose();return}
+   t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+   yardUniform.value?.dispose();yardUniform.value=t;yardSeason=season;
+  }).catch(()=>{yardSeason=season}).finally(()=>{if(activeYardRequest===season)activeYardRequest=undefined});
+ }
  let loaded=0;
  const names=['light','electric',...new Set(data.meta.map(m=>m[0]).filter(k=>k&&(special[k]||0)<6))];
  const files=Promise.all(names.map(async name=>{
-   const t=await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric','clock'].includes(name)?'?v=4':''));
+   const t=name==='yard'?await outsideTexture(yardSeason).catch(()=>outsideTexture('summer')):
+     await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric'].includes(name)?'?v=6':name==='clock'?'?v=4':''));
+   if(name==='yard')yardUniform.value=t;
    if(name==='light'||name==='electric'){t.flipY=false;t.minFilter=T.LinearFilter;t.generateMipmaps=false}
    else{
     if(!['yard','forest','lilac','rug','letter','news','calendar','album','clock'].includes(name))t.wrapS=t.wrapT=T.MirroredRepeatWrapping;
@@ -194,7 +221,13 @@ export async function makeWorld(canvas,progress){
  const mirrors=[],zones=Array.from({length:6},()=>[]);
  const portals=[null,[3.55,3.8,5.05,4.1],null,[1.55,2.88,2.58,3.14],[1.465,3.694,1.682,4.675],[6.16,4.235,6.38,5.26]].map(p=>p&&new T.Box3(new T.Vector3(p[0],0,p[1]),new T.Vector3(p[2],2.08,p[3])));
  const dummy=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);dummy.needsUpdate=true;
- const interiorLight={value:new T.Vector2()},hinges={},fridgeParts=[];
+ const interiorLight={value:new T.Vector2()},hinges={},fridgeParts=[],solid=[];
+ const props=new Map((data.props||[]).map(spec=>{
+   const home=new T.Vector3(...spec.p),node=new T.Group();
+   node.position.copy(home);scene.add(node);
+   return [spec.id,{...spec,home,p:home.clone(),node}];
+ }));
+ let held=null,propRevision=0;
  for(const id of doors){
   const pivot=new T.Group();
   pivot.position.set(pinX,0,pinZ);scene.add(pivot);hinges[id]=pivot;
@@ -208,18 +241,22 @@ export async function makeWorld(canvas,progress){
    attr('lm',take(Uint16Array,2*n),2,true);
    g.setIndex(new T.BufferAttribute(take(n>65535?Uint32Array:Uint16Array,k),1));
    const mode=special[name]??(name?1:0),transparent=mode===4||mode===8;
-   const uniforms={time,television,lamp,clipPlane,roomPower,bedroomPower,sunlight,twilight,hands,electricMap:{value:textures.get('electric')},resolution:{value:size},mode:{value:mode},diffuseMap:{value:textures.get(name==='rugBlue'?'rug':name)||dummy},lightmap:{value:textures.get('light')},mirrorMap:{value:dummy}};
-   const defines=part?{REFRIGERATOR:1}:{};
-   if(part)uniforms.interiorLight=interiorLight;
+   const uniforms={time,television,lamp,clipPlane,roomPower,bedroomPower,sunlight,twilight,hands,electricMap:{value:textures.get('electric')},resolution:{value:size},mode:{value:mode},diffuseMap:name==='yard'?yardUniform:{value:textures.get(name==='rugBlue'?'rug':name)||dummy},lightmap:{value:textures.get('light')},mirrorMap:{value:dummy}};
+   const prop=part?.startsWith('prop:')?props.get(part.slice(5)):null;
+   const refrigerated=part&&!prop;
+   const defines=refrigerated?{REFRIGERATOR:1}:prop?{PORTABLE:1}:{};
+   if(refrigerated)uniforms.interiorLight=interiorLight;
    const mat=new T.ShaderMaterial({vertexShader,fragmentShader,defines,uniforms,side:T.DoubleSide,transparent,depthWrite:!transparent});
    mat.forceSinglePass=true;
    const obj=new T.Mesh(g,mat);obj.name=name||'misc';
-   if(part){
+   if(prop){obj.userData.prop=prop.id;obj.position.copy(prop.home).negate()}
+   if(refrigerated){
     obj.userData.part=part;fridgeParts.push(obj);
     if(hinges[part])obj.position.set(-pinX,0,-pinZ);
    }
-   (hinges[part]||scene).add(obj);
-   if(area)zones[area].push(obj);
+   (prop?.node||hinges[part]||scene).add(obj);
+   if(area&&!prop)zones[area].push(obj);
+   if(![3,4,5,6].includes(mode)&&!prop)solid.push(obj);
    obj.renderOrder=mode===3?5:area===0?-1:0;
    if(mode===10){
      const isHall=name==='mirrorH';
@@ -251,6 +288,77 @@ export async function makeWorld(canvas,progress){
   }
   return fridgeItems[part];
  }
+ // Numeric geometry checks run only when the player acts, not on every frame.
+ const placementRay=new T.Raycaster(),probe=new T.Vector3(),down=new T.Vector3(0,-1,0),testNormal=new T.Vector3();
+ const moveItems=Array.from(props.values());
+ function setHeld(next){
+  held=next;
+  for(const item of moveItems){item.node.visible=item!==held;if(item.shadow)item.shadow.visible=item!==held}
+  propRevision++;
+ }
+ function resetProps(){
+  setHeld(null);
+  for(const item of moveItems){item.p.copy(item.home);item.node.position.copy(item.home);item.shadow?.position.set(item.p.x,item.p.y+.002,item.p.z)}
+ }
+ function pickPortable(sx=0,sy=0){
+  if(held)return null;
+  placementRay.setFromCamera(cursor.set(sx,sy),camera);
+  let nearest=reach,found=null;
+  const closest=new T.Vector3(),toItem=new T.Vector3();
+  for(const item of moveItems){
+   probe.copy(item.p);probe.y+=item.h*.52;
+   const r=Math.max(item.r*1.04,item.h*.47);
+   const length=placementRay.ray.closestPointToPoint(probe,closest).distanceTo(probe);
+   const along=toItem.copy(probe).sub(placementRay.ray.origin).dot(placementRay.ray.direction);
+   if(length<r+.023&&along>.12&&along<nearest){nearest=along;found=item}
+  }
+  return found;
+ }
+ function solidHit(origin,direction,far){
+  placementRay.near=.009;placementRay.far=far;placementRay.set(origin,direction);
+  return placementRay.intersectObjects(solid,false)[0];
+ }
+ function takeProp(item){
+  if(held||!item?.node?.visible)return false;
+  scene.updateMatrixWorld(true);
+  const target=item.p.clone();target.y+=item.h*.52;
+  const dir=target.sub(camera.position),distance=dir.length();
+  if(distance>reach||solidHit(camera.position,dir.normalize(),Math.max(.012,distance-.075)))return false;
+  setHeld(item);return true;
+ }
+ function tryPlace(sx=0,sy=0){
+  if(!held)return null;
+  scene.updateMatrixWorld(true);
+  placementRay.setFromCamera(cursor.set(sx,sy),camera);
+  const origin=placementRay.ray.origin.clone(),direction=placementRay.ray.direction.clone();
+  if(direction.y>=-.025)return null;
+  const hit=solidHit(origin,direction,reach);
+  if(!hit?.face||Math.abs(testNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y)<.94)return null;
+  const p=hit.point.clone(),r=held.r;
+  if(!fitsApartment(p,r)||Math.hypot(p.x-origin.x,p.z-origin.z)<.22+r)return null;
+  if(p.y<1.67&&p.y+held.h>.075&&inSwing(p.x,p.z,r))return null;
+  for(const other of moveItems)if(other!==held&&clashes(p,held,other))return null;
+  const heights=[];
+  for(const [x,z] of supportOffsets){
+   probe.set(p.x+x*r,p.y+held.h+.019,p.z+z*r);
+   const h=solidHit(probe,down,held.h+.053);
+   if(!h?.face||Math.abs(testNormal.copy(h.face.normal).transformDirection(h.object.matrixWorld).y)<.94)return null;
+   heights.push(h.point.y);
+  }
+  if(!stableFootprint(p.y,heights))return null;
+  // Also reject upright obstructions through the footprint: table legs, a
+  // nearby cabinet lip, or a wall that cuts through the side of the object.
+  for(const height of [.035,held.h*.74])for(const axis of ['x','z']){
+   probe.set(p.x,p.y+height,p.z);probe[axis]-=r;
+   testNormal.set(axis==='x'?1:0,0,axis==='z'?1:0);
+   if(solidHit(probe,testNormal,2*r))return null;
+  }
+  const done=held;
+  done.p.copy(p);done.p.y=Math.max(...heights)+.0009;
+  done.node.position.copy(done.p);
+  done.shadow?.position.set(done.p.x,done.p.y+.001,done.p.z);
+  setHeld(null);return done;
+ }
  // Bright areas are small additive sprites, independent of resolution.
  const glowC=document.createElement('canvas');glowC.width=glowC.height=128;
  const ctx=glowC.getContext('2d'),grad=ctx.createRadialGradient(64,64,0,64,64,64);
@@ -260,6 +368,15 @@ export async function makeWorld(canvas,progress){
  function glow(x,y,z,s,a){
   const m=new T.SpriteMaterial({map:halo,color:0xffe6c6,blending:T.AdditiveBlending,opacity:a,depthWrite:false,transparent:true});
   const sprite=new T.Sprite(m);sprite.position.set(x,y,z);sprite.scale.set(s,s,1);scene.add(sprite);return sprite;
+ }
+ const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;
+ const shadowCtx=shadowCanvas.getContext('2d'),shadowGrad=shadowCtx.createRadialGradient(32,32,1,32,32,31);
+ shadowGrad.addColorStop(0,'rgba(24,16,12,.68)');shadowGrad.addColorStop(1,'rgba(24,16,12,0)');
+ shadowCtx.fillStyle=shadowGrad;shadowCtx.fillRect(0,0,64,64);
+ const shadowTex=new T.CanvasTexture(shadowCanvas);
+ for(const item of moveItems){
+  item.shadow=new T.Mesh(new T.PlaneGeometry(item.r*2.35,item.r*1.9),new T.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:.46,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+  item.shadow.rotation.x=-Math.PI/2;item.shadow.position.set(item.p.x,item.p.y+.001,item.p.z);scene.add(item.shadow);
  }
  const bulb=glow(5.77,1.47,.66,1.1,0);
  const roomGlows=[
@@ -273,6 +390,43 @@ export async function makeWorld(canvas,progress){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(dustPosition,3));
  const dust=new T.Points(geo,new T.PointsMaterial({color:0xffeeaf,size:.006,transparent:true,opacity:.39,depthWrite:false,blending:T.AdditiveBlending}));
  scene.add(dust);
+ // A sparse outdoor flurry reads through a window even on a winter night.
+ // The courtyard and effects live outside the wall: no flakes appear indoors.
+ const flakeGeo=new T.BufferGeometry(),flakeStart=[];
+ for(let i=0;i<164;i++){
+  const rand=j=>{const x=Math.sin((i+1)*127.1+j*311.7)*43758.5453;return x-Math.floor(x)};
+  flakeStart.push(rand(1)*9.4-.15,rand(2)*3.3,-.48-rand(3)*2.1);
+ }
+ flakeGeo.setAttribute('position',new T.Float32BufferAttribute(flakeStart,3));
+ const flakeMat=new T.ShaderMaterial({
+  uniforms:{time,clipPlane,sunlight,resolution:{value:size}},
+  transparent:true,depthWrite:false,
+  vertexShader:`
+   uniform float time;
+   uniform vec2 resolution;
+   varying vec3 spot;
+   varying float opacity;
+   void main(){
+    float n=fract(sin(dot(position.xz,vec2(7.31,17.41)))*21934.3);
+    spot=position+vec3(.13*sin(time*.78+n*43.),0.,0.);
+    spot.y=mod(position.y-time*(.21+n*.22),3.3)-.1;
+    vec4 p=modelViewMatrix*vec4(spot,1.);
+    gl_Position=projectionMatrix*p;
+    gl_PointSize=clamp(resolution.y*(.004+n*.006)/max(.4,-p.z),1.,4.);
+    opacity=.30+n*.38;
+   }`,
+  fragmentShader:`
+   uniform vec4 clipPlane;
+   uniform float sunlight;
+   varying vec3 spot;
+   varying float opacity;
+   void main(){
+    if(dot(clipPlane,vec4(spot,1.))<0.)discard;
+    float a=1.-smoothstep(.06,.48,length(gl_PointCoord-.5));
+    gl_FragColor=vec4(mix(vec3(.57,.67,.85),vec3(.89,.93,1.),sunlight),opacity*a);
+   }`
+ });
+ const snow=new T.Points(flakeGeo,flakeMat);scene.add(snow);
  const tap=new T.Mesh(new T.CylinderGeometry(.006,.011,.293,7),new T.MeshBasicMaterial({color:0xc2ecf6,transparent:true,opacity:.67}));
  tap.position.set(.265,.882,3.801);scene.add(tap);tap.visible=false;
  const bubbles=Array.from({length:6},()=>glow(.56,1.16,1.12,.13,0));
@@ -292,7 +446,7 @@ export async function makeWorld(canvas,progress){
   camera.fov=T.MathUtils.clamp(2*Math.atan(Math.tan(.853)/camera.aspect)*180/Math.PI,61,92);
   camera.updateProjectionMatrix();
   // Keep the reflection affordable without lowering its update rate during motion.
-  const budget=quality==='low'?39000:quality==='high'?272000:touch?74000:128000;
+  const budget=quality==='low'?39000:quality==='high'?272000:touch?130000:147000;
   const rw=Math.round(T.MathUtils.clamp(Math.sqrt(budget*w/h),120,840));
   const rh=Math.round(T.MathUtils.clamp(Math.sqrt(budget*h/w),120,840));
   for(const m of mirrors){m.target.setSize(rw,rh);m.prev=-Infinity}
@@ -309,8 +463,8 @@ export async function makeWorld(canvas,progress){
    // Screen-space sampling needs the SAME camera pose as this visible frame.
    // Only reuse a recent reflection when the camera and nearby state did not change.
    if(t>=m.prev&&t-m.prev<.11&&m.eye.equals(camera.position)&&m.rotation.equals(camera.quaternion)
-      &&m.state===state&&m.clockSecond===clockSecond&&m.fridge===hinges.fridge.rotation.y&&m.freezer===hinges.freezer.rotation.y)continue;
-   m.prev=t;m.eye.copy(camera.position);m.rotation.copy(camera.quaternion);m.state=state;m.clockSecond=clockSecond;
+      &&m.state===state&&m.propRevision===propRevision&&m.clockSecond===clockSecond&&m.fridge===hinges.fridge.rotation.y&&m.freezer===hinges.freezer.rotation.y)continue;
+   m.prev=t;m.eye.copy(camera.position);m.rotation.copy(camera.quaternion);m.state=state;m.propRevision=propRevision;m.clockSecond=clockSecond;
    m.fridge=hinges.fridge.rotation.y;m.freezer=hinges.freezer.rotation.y;
    refCam.copy(camera);refCam.position.addScaledVector(normal,-side*2);
    refCam.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(normal);
@@ -334,6 +488,7 @@ export async function makeWorld(canvas,progress){
   lastDraw=t;
   camera.position.set(player.x,player.y,player.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+  setYardSeason(actual.season);snow.visible=actual.season==='winter';
   const powers=circuits.map(id=>+circuitOn(states,id,actual));
   roomPower.value.set(...powers.slice(0,4));bedroomPower.value=powers[4];
   sunlight.value=actual.daylight;twilight.value=actual.twilight;hands.value.set(...actual.hands);
@@ -370,5 +525,7 @@ export async function makeWorld(canvas,progress){
   renderer.render(scene,camera);
  }
  resize();progress(1);
- return {draw,resize,blocks:data.blocks,targets:data.targets,camera,pickFridge,ratio:()=>ratio};
+ return {draw,resize,blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
+  propBlocks:(x,z,r)=>moveItems.some(item=>item!==held&&item.p.y<.08&&Math.hypot(x-item.p.x,z-item.p.z)<item.r+r),
+  get held(){return held},ratio:()=>ratio};
 }
