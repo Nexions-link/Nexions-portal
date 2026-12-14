@@ -9,9 +9,9 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keySet=new Set(),clamp=(n,l,h)=>Math.max(l,Math.min(n,h));
 function get(name,d){try{return localStorage.getItem('k47.'+name)??d}catch{return d}}
 function set(name,v){try{localStorage.setItem('k47.'+name,v)}catch{}}
-let sound=get('audio','1')==='1',name='',active=false,dialog='',world,loading,started=false,paused=false,progress=0;
+let sound=get('audio','1')==='1',active=false,dialog='',world,loading,started=false,paused=false,progress=0;
 let last=0,clock=0,dirty=true,prevDraw=0,current='',walk=0,foot=0,targets=[],focus=null;
-const view=id('view'),form=id('login'),button=id('enter'),stick=id('joy'),action=id('action');
+const view=id('view'),button=id('enter'),stick=id('joy'),action=id('action');
 let stickId=null,lookId=null,dx=0,dz=0,look=null,interactAt=0,quitTime=0;
 const spawn=()=>({x:4.29,z:5.705,y:1.55,yaw:-.018,pitch:-.116});
 let player=spawn(),states={},toasts={},tipTimer;
@@ -20,7 +20,7 @@ function syncTime(){
  const second=Math.floor(Date.now()/1000);
  if(second!==wallSecond){wallSecond=second;actual=localTime(new Date(second*1000));dirty=true}
 }
-id('nick').value=get('nick','');id('quality').value=get('quality','auto');id('sense').value=get('sense','1');
+id('quality').value=get('quality','auto');id('sense').value=get('sense','1');
 for(let i=0;i<36;i++){
  const a=document.createElement('i'),size=.9+Math.random()*1.8;
  a.style.cssText='width:'+size+'px;height:'+size+'px;left:'+(32+Math.random()*68)+'%;top:'+(9+Math.random()*84)+'%;animation-delay:-'+Math.random()*26+'s;animation-duration:'+(9+Math.random()*15)+'s';
@@ -54,23 +54,21 @@ function preload(){
  return loading;
 }
 window.addEventListener('load',()=>setTimeout(preload,180),{once:true});
-id('nick').oninput=()=>{id('error').textContent='';id('nick').setCustomValidity('')};
-form.onsubmit=async e=>{
- e.preventDefault();if(started)return;
- name=id('nick').value.trim();
- if(!name){id('error').textContent='Введите ник, чтобы войти.';id('nick').focus();return}
- started=true;button.disabled=true;$('#enter span').textContent='Загрузка · '+progress+'%';id('nick').blur();
+button.onclick=async()=>{
+ if(started)return;
+ id('error').textContent='';
+ started=true;button.disabled=true;$('#enter span').textContent='Загрузка · '+progress+'%';
  audioOn(sound,true);
  if(!world)await preload();
  if(!world){
   id('error').textContent=view.getContext('webgl2')||view.getContext('webgl')?'Не удалось загрузить квартиру. Проверьте соединение и попробуйте ещё раз.':'Для игры нужен браузер с включённым WebGL.';
   started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
  }
- set('nick',name);player=spawn();walk=0;foot=0;clock=0;quitTime=0;current='';states={};id('reticle').classList.remove('active');
+ player=spawn();walk=0;foot=0;clock=0;quitTime=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
  syncTime();world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
  id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
- id('resident').textContent=name+' · Квартира 47';
+ id('resident').textContent='Квартира 47';
  id('toast').classList.remove('show');
  view.focus({preventScroll:true});begin();
  last=performance.now();prevDraw=0;requestAnimationFrame(frame);
@@ -279,7 +277,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!p
 window.addEventListener('resize',()=>{if(world){world.resize(id('quality').value);dirty=true}});
 window.addEventListener('contextmenu',e=>{if(active)e.preventDefault()});
 view.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active){openDialog('pauseMenu');id('resident').textContent='Восстанавливаем графику…'}});
-view.addEventListener('webglcontextrestored',()=>{id('resident').textContent=name+' · Квартира 47';dirty=true});
+view.addEventListener('webglcontextrestored',()=>{id('resident').textContent='Квартира 47';dirty=true});
 function canStand(x,z){
  const r=playerRadius;
  if(blockedByDoor(x,z,r,states))return false;

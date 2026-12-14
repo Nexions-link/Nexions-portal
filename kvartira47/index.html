@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, лето 1998 года. Загляните в бабушкину квартиру в небольшой 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -41,15 +41,14 @@
   <div id="shadow"></div>
   <div id="motes" aria-hidden="true"></div>
   <div id="brand"><svg viewBox="0 0 34 32"><path d="M2 28V4l30 24V4M10 28V11l14 10V4" stroke-width="2.4"/></svg>NEXIONS</div>
-  <form id="login">
+  <div id="login">
    <div class="city">Санкт-Петербург <i></i> Лето 1998</div>
    <h1>Квартира <span><svg><use href="#flourish"/></svg>47<svg><use href="#flourish"/></svg></span></h1>
    <div class="fields">
-    <label class="name"><svg><use href="#person"/></svg><input id="nick" required maxlength="20" placeholder="Введите ник" aria-label="Ник" spellcheck="false" autocomplete="nickname" enterkeyhint="go"></label>
-    <button id="enter" class="gold"><svg><use href="#key"/></svg><span>Войти в квартиру</span></button>
+    <button id="enter" class="gold" type="button"><svg><use href="#key"/></svg><span>Войти в квартиру</span></button>
     <p id="error" role="alert"></p>
    </div>
-  </form>
+  </div>
   <button id="guide" class="help"><svg><use href="#pad"/></svg>Управление</button>
   <span id="version">Демо-версия 0.1</span>
  </div>
@@ -105,6 +104,6 @@
   </section>
  </div>
 </main>
-<script type="module" src="./game.js?v=4"></script>
+<script type="module" src="./game.js?v=5"></script>
 </body>
 </html>
