@@ -1,0 +1,88 @@
+// All audio is synthesized locally, with no external samples.
+let ct,master,hiss,enabled=true,started=false,timer,stepCount=0;
+const layers={};
+function tone(f,t,d,a=.035,wave='sine',end=f){
+ if(!ct||!enabled)return;
+ const o=ct.createOscillator(),v=ct.createGain(),start=ct.currentTime+t;
+ o.type=wave;o.frequency.setValueAtTime(f,start);o.frequency.exponentialRampToValueAtTime(end,start+d);
+ v.gain.setValueAtTime(.0001,start);v.gain.exponentialRampToValueAtTime(a,start+.012);v.gain.exponentialRampToValueAtTime(.0001,start+d);
+ o.connect(v);v.connect(master);o.start(start);o.stop(start+d+.03);
+}
+function noise(f,a,d,loop=false,type='lowpass'){
+ if(!ct)return;
+ const n=ct.createBufferSource(),filter=ct.createBiquadFilter(),v=ct.createGain();
+ n.buffer=hiss;n.loop=loop;filter.type=type;filter.frequency.value=f;
+ n.connect(filter);filter.connect(v);v.connect(master);
+ v.gain.value=a;n.start();
+ if(!loop){v.gain.exponentialRampToValueAtTime(.0001,ct.currentTime+d);n.stop(ct.currentTime+d+.01)}
+ return {n,v,filter};
+}
+export function audioOn(value,open=false){
+ enabled=value;
+ try{
+  if(open&&!ct){
+   ct=new (window.AudioContext||window.webkitAudioContext)();
+   master=ct.createGain();master.connect(ct.destination);
+   hiss=ct.createBuffer(1,ct.sampleRate*2,ct.sampleRate);const data=hiss.getChannelData(0);
+   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  }
+  if(!ct)return;
+  if(enabled&&open)ct.resume().catch(()=>{});
+  master.gain.setTargetAtTime(enabled?.65:0,ct.currentTime,.028);
+ }catch{ct=null}
+}
+export function begin(){
+ if(!ct)return;
+ if(!started){layers.ambience=noise(335,.032,0,true);started=true}
+ tone(690,0,.115,.045,'triangle',363);noise(1169,.074,.17);tone(87,.086,.37,.11,'sine',62);
+ clearInterval(timer);
+ timer=setInterval(()=>{
+  if(!enabled)return;
+  tone(1523,0,.166,.007,'sine',2366);tone(1840,.194,.177,.006,'sine',1427);
+ },14300);
+}
+export function step(){
+ if(!ct||!enabled)return;
+ noise(412+Math.random()*135,.092,.218);tone(93+Math.random()*10,0,.134,.043,'sine',51);
+ if(++stepCount%6===0)tone(276,.053,.18,.008,'sine',382);
+}
+let radioTimer;
+const notes=[64,67,71,76,74,71,69,67,62,66,69,74,72,69,67,66,60,64,67,72,71,67,64,62,59,63,66,71,69,66,63,59];
+export function effect(id,on=true){
+ if(!ct)return;
+ if(layers[id]){layers[id].n.stop();delete layers[id]}
+ if(id==='radio')clearInterval(radioTimer);
+ if(id==='fridge'||id==='freezer'){
+  noise(on?630:310,on?.064:.031,on?.24:.12);
+  tone(on?146:104,on?0:.38,.148,.086,'sine',on?79:47);
+  return;
+ }
+ if(!on){noise(1744,.076,.073);return}
+ noise(1777,.043,.095);
+ switch(id){
+ case 'lamp':tone(1164,0,.083,.05,'triangle',588);break;
+ case 'tv':layers.tv=noise(3300,.016,0,true,'bandpass');tone(1600,0,.14,.026,'sine',721);break;
+ case 'tap':layers.tap=noise(1893,.105,0,true,'bandpass');break;
+ case 'kettle':noise(1734,.078,1.93);tone(712,.27,2.77,.061,'sine',1655);tone(1412,.28,2.42,.022,'sine',3300);break;
+ case 'phone':
+  for(let k=0;k<2;k++)for(let j=0;j<7;j++){
+   let t=k*1.15+j*.106;
+   tone(1283,t,.216,.047);tone(1671,t+.049,.187,.041);tone(2414,t,.113,.015);
+  }break;
+ case 'cat':
+  for(let i=0;i<55;i++){let t=i*.044; tone(67+4*Math.sin(i*.19),t,.097,.082+.021*Math.sin(i*.15),'triangle',46)}
+  noise(178,.103,2.6);break;
+ case 'radio':{
+  layers.radio=noise(3600,.01,0,true,'bandpass');
+  let i=0;radioTimer=setInterval(()=>{
+   if(!enabled)return;const n=notes[i%notes.length];
+   tone(440*2**((n-69)/12),0,.68,.038,'triangle');
+   if(i%4===0)tone(220*2**((notes[i-i%8]-69)/12),0,1.22,.037);
+   i=(i+1)%notes.length;
+  },257);break;
+ }
+ default:noise(944,.081,.303);
+ }
+}
+export function quiet(){clearInterval(timer);clearInterval(radioTimer);for(let id in layers)if(id!=='ambience'){layers[id].n.stop();delete layers[id]}audioOn(false)}
+

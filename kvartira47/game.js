@@ -1,0 +1,327 @@
+import {makeWorld} from './world.js?v=4';
+import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=4';
+import {audioOn,begin,step,effect,quiet} from './sound.js';
+import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
+const playerRadius=.173;
+const $=s=>document.querySelector(s), id=s=>document.getElementById(s);
+const touch=matchMedia('(pointer:coarse),(hover:none),(max-width:560px)').matches;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const keySet=new Set(),clamp=(n,l,h)=>Math.max(l,Math.min(n,h));
+function get(name,d){try{return localStorage.getItem('k47.'+name)??d}catch{return d}}
+function set(name,v){try{localStorage.setItem('k47.'+name,v)}catch{}}
+let sound=get('audio','1')==='1',name='',active=false,dialog='',world,loading,started=false,paused=false,progress=0;
+let last=0,clock=0,dirty=true,prevDraw=0,current='',walk=0,foot=0,targets=[],focus=null;
+const view=id('view'),form=id('login'),button=id('enter'),stick=id('joy'),action=id('action');
+let stickId=null,lookId=null,dx=0,dz=0,look=null,interactAt=0,quitTime=0;
+const spawn=()=>({x:4.29,z:5.705,y:1.55,yaw:-.018,pitch:-.116});
+let player=spawn(),states={},toasts={},tipTimer;
+let actual=localTime(),wallSecond=-1;
+function syncTime(){
+ const second=Math.floor(Date.now()/1000);
+ if(second!==wallSecond){wallSecond=second;actual=localTime(new Date(second*1000));dirty=true}
+}
+id('nick').value=get('nick','');id('quality').value=get('quality','auto');id('sense').value=get('sense','1');
+for(let i=0;i<36;i++){
+ const a=document.createElement('i'),size=.9+Math.random()*1.8;
+ a.style.cssText='width:'+size+'px;height:'+size+'px;left:'+(32+Math.random()*68)+'%;top:'+(9+Math.random()*84)+'%;animation-delay:-'+Math.random()*26+'s;animation-duration:'+(9+Math.random()*15)+'s';
+ id('motes').appendChild(a);
+}
+const tip=(s,t=5100)=>{
+ clearTimeout(tipTimer);id('tip').textContent=s;id('tip').classList.add('show');
+ tipTimer=setTimeout(()=>id('tip').classList.remove('show'),t);
+};
+function toast(text,ms=3550){
+ clearTimeout(toasts.msg);id('tip').classList.remove('show');
+ id('toast').textContent=text;id('toast').classList.add('show');
+ toasts.msg=setTimeout(()=>id('toast').classList.remove('show'),ms);
+}
+function icon(button,href,label){
+ button.setAttribute('aria-label',label);button.title=label;button.querySelector('use').setAttribute('href','#'+href);
+}
+function audioUI(){icon(id('audio'),sound?'sound':'mute',sound?'Выключить звук':'Включить звук')}
+audioUI();
+id('audio').onclick=()=>{sound=!sound;set('audio',sound?'1':'0');audioOn(sound,true);audioUI();if(sound)effect('lamp')};
+if(!document.documentElement.requestFullscreen||!document.fullscreenEnabled)id('full').hidden=true;
+id('full').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{id('full').hidden=true}
+};
+document.addEventListener('fullscreenchange',()=>icon(id('full'),document.fullscreenElement?'collapse':'expand',document.fullscreenElement?'Свернуть':'Во весь экран'));
+function preload(){
+ if(loading)return loading;
+ loading=makeWorld(view,k=>{progress=Math.round(k*100);if(started)$('#enter span').textContent='Загрузка · '+progress+'%'})
+  .then(w=>{world=w;w.resize(id('quality').value);targets=w.targets})
+  .catch(e=>{console.error(e);loading=null});
+ return loading;
+}
+window.addEventListener('load',()=>setTimeout(preload,180),{once:true});
+id('nick').oninput=()=>{id('error').textContent='';id('nick').setCustomValidity('')};
+form.onsubmit=async e=>{
+ e.preventDefault();if(started)return;
+ name=id('nick').value.trim();
+ if(!name){id('error').textContent='Введите ник, чтобы войти.';id('nick').focus();return}
+ started=true;button.disabled=true;$('#enter span').textContent='Загрузка · '+progress+'%';id('nick').blur();
+ audioOn(sound,true);
+ if(!world)await preload();
+ if(!world){
+  id('error').textContent=view.getContext('webgl2')||view.getContext('webgl')?'Не удалось загрузить квартиру. Проверьте соединение и попробуйте ещё раз.':'Для игры нужен браузер с включённым WebGL.';
+  started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
+ }
+ set('nick',name);player=spawn();walk=0;foot=0;clock=0;quitTime=0;current='';states={};id('reticle').classList.remove('active');
+ closeDialog();active=true;paused=false;dirty=true;
+ syncTime();world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
+ id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
+ id('resident').textContent=name+' · Квартира 47';
+ id('toast').classList.remove('show');
+ view.focus({preventScroll:true});begin();
+ last=performance.now();prevDraw=0;requestAnimationFrame(frame);
+ tip(touch?'Идите джойстиком, смотрите по сторонам свайпом. Нажмите на название комнаты, чтобы открыть план.':'WASD — идти · Зажмите мышь для обзора · E — действие · M — план',6300);
+ setTimeout(()=>{if(active)id('front').hidden=true},570);
+};
+function release(){
+ keySet.clear();lookId=null;look=null;dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
+ if(document.pointerLockElement)document.exitPointerLock();
+}
+function menu(){
+ closeDialog();active=started=false;quiet();release();current='';focus=null;action.hidden=true;
+ for(let h of Object.values(toasts))clearTimeout(h);toasts={};
+ button.disabled=false;$('#enter span').textContent='Войти в квартиру';
+ id('front').hidden=false;id('front').classList.remove('leaving');id('hud').hidden=id('pauseBtn').hidden=true;id('guide').focus({preventScroll:true});
+}
+const memories=[
+ ['grandpa','Август 1989-го. Дедушка держит кабачок с нашей грядки. На следующий день бабушка кормила оладьями всю улицу.'],
+ ['summer','Наша дача под Вырицей. Если присмотреться, за флоксами видно моё любимое окно.'],
+ ['ginger','Рыжик нашёл на даче самое тёплое место. За всё лето никто так и не смог его оттуда сдвинуть.'],
+ ['river','Ленинград, июль 1990-го. На таком же «Метеоре» мы в первый раз поехали в Петергоф.']
+];
+let pageIndex=0;
+function showPhoto(){
+ const [pic,story]=memories[pageIndex];
+ id('photo').src='./assets/'+pic+'.webp';id('photo').alt=story;id('caption').textContent=story;
+ id('pageNumber').textContent=(pageIndex+1)+' / '+memories.length;
+}
+function flip(direction){pageIndex=(pageIndex+direction+memories.length)%memories.length;showPhoto()}
+id('previous').onclick=()=>flip(-1);id('next').onclick=()=>flip(1);id('photo').onclick=()=>flip(1);
+let backToMenu=false;
+function openDialog(kind,back=false){
+ if(started&&!active)return;
+ dialog=kind;paused=true;backToMenu=back;release();if(active)audioOn(false);
+ id('modalTitle').textContent=({pauseMenu:'Пауза',overview:'План квартиры',explain:'Управление',photos:'Семейный альбом'})[kind];
+ for(const item of ['pauseMenu','overview','explain','photos'])id(item).hidden=item!==kind;
+ id('ok').textContent=kind==='photos'?'Закрыть альбом':back?'Назад':active?'Продолжить':'Понятно';
+ id('sheet').hidden=false;id('ok').focus({preventScroll:true});
+ if(kind==='overview'){
+  for(const g of document.querySelectorAll('[data-room]'))g.classList.toggle('current',g.dataset.room===current);
+  id('where').textContent='Вы здесь · '+current;
+  id('here').setAttribute('transform','translate('+player.x+' '+player.z+') rotate('+(-player.yaw*180/Math.PI)+')');
+ }
+}
+function closeDialog(){
+ if(dialog&&backToMenu){openDialog('pauseMenu');return}
+ id('sheet').hidden=true;paused=false;dialog='';dirty=true;last=performance.now();
+ if(active){audioOn(sound,true);view.focus({preventScroll:true})}
+}
+id('guide').onclick=()=>openDialog('explain');id('showHelp').onclick=()=>openDialog('explain',true);
+id('pauseBtn').onclick=()=>openDialog('pauseMenu');id('roomBtn').onclick=()=>openDialog('overview');id('showPlan').onclick=()=>openDialog('overview',true);
+id('closeBtn').onclick=id('ok').onclick=closeDialog;id('sheet').onclick=e=>{if(e.target===id('sheet'))closeDialog()};
+id('quit').onclick=menu;id('sense').oninput=e=>set('sense',e.target.value);
+id('quality').onchange=e=>{set('quality',e.target.value);world.resize(e.target.value);dirty=true};
+const roomNames=['Прихожая','Гостиная','Кухня','Санузел','Спальня'];
+function room(x,z){return roomNames[roomIndex(x,z)]}
+const places={
+ 'Кухня':[1.905,2.669,.416,-.288],
+ 'Гостиная':[3.916,3.512,-.31,-.207],
+ 'Спальня':[6.749,4.677,-.446,-.216],
+ 'Санузел':[1.228,4.247,1.851,-.354],
+ 'Прихожая':[4.29,5.705,-.018,-.116]
+};
+function visit(room){
+ const [x,z,yaw,pitch]=places[room];
+ player={x,z,y:1.55,yaw,pitch};focus=null;action.hidden=true;id('reticle').classList.remove('active');
+ updateRoom();backToMenu=false;closeDialog();id('tip').classList.remove('show');id('toast').classList.remove('show');
+}
+for(const g of document.querySelectorAll('[data-room]')){
+ g.onclick=()=>visit(g.dataset.room);
+ g.onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();visit(g.dataset.room)}};
+}
+function updateRoom(){
+ const r=room(player.x,player.z);
+ if(r!==current){current=r;id('room').textContent=r;}
+}
+const items={
+ phone:['Снять трубку','Гудки. На диске всё ещё наклеен наш старый номер.'],
+ tv:['Включить телевизор','Эфир начнётся в шесть. Пока показывают настроечную таблицу.','Выключить телевизор'],
+ lamp:['Включить торшер','Под этим абажуром бабушка по вечерам вязала носки.','Выключить торшер'],
+ cat:['Погладить кота','Рыжик замурлыкал, даже не открыв глаз.'],
+ album:['Открыть альбом','Август 1989-го. Мы на даче. Дедушка держит огромный кабачок, а я еле достаю ему до локтя.'],
+ kettle:['Послушать чайник','Бабушка всегда заваривала чай с листом смородины.'],
+ fridge:['Открыть холодильник','','Закрыть холодильник'],
+ freezer:['Открыть морозилку','','Закрыть морозилку'],
+ letter:['Прочитать записку','«Ушла на дачу. Суп в холодильнике. Бабушка».'],
+ calendar:['Рассмотреть календарь','Воскресенье, 16 августа 1998 года. До школы ещё две недели.'],
+ radio:['Включить радио','Приёмник тихонько заиграл.','Выключить радио'],
+ tap:['Открыть кран','Из крана бежит прохладная вода.','Закрыть кран'],
+ exit:['Подойти к двери','За дверью слышны шаги. Выйти в главное меню можно через паузу.']
+};
+for(const k of circuits)items[k]=['Включить свет','','Выключить свет'];
+const itemOn=k=>circuits.includes(k)?circuitOn(states,k,actual):!!states[k];
+function aim(sx=0,sy=0,loose=false){
+ if(!world)return null;let best=null,score=100;
+ if(current==='Кухня'){
+  const hit=world.pickFridge(sx,sy);
+  if(hit)return hit;
+ }
+ const f=Math.tan(world.camera.fov*Math.PI/360),a=player.yaw,p=player.pitch;
+ for(const t of targets){
+  const [x,y,z]=t.p,X=x-player.x,Y=y-player.y,Z=z-player.z,d=Math.hypot(X,Y,Z);
+  if(d>t.range||current!==room(x,z))continue;
+  const forward=-Math.sin(a)*X-Math.cos(a)*Z;
+  const depth=forward*Math.cos(p)+Y*Math.sin(p);if(depth<.05)continue;
+  const u=(Math.cos(a)*X-Math.sin(a)*Z)/depth-sx*f*world.camera.aspect;
+  const v=(Math.cos(p)*Y-Math.sin(p)*forward)/depth-sy*f;
+  const dist=Math.hypot(u,v)*depth;
+  const radius=t.r+(loose?.068:.14)*depth;
+  if(dist<radius&&dist/radius<score){score=dist/radius;best=t}
+ }
+ return best;
+}
+function prompt(){
+ const next=aim();
+ if(focus!==next){
+  focus=next;action.hidden=!next;id('reticle').classList.toggle('active',!!next);
+ }
+ if(next){const [label,,alt]=items[next.id],value=itemOn(next.id)&&alt?alt:label;
+  const b=$('#action b');if(b.textContent!==value)b.textContent=value}
+
+}
+function act(item=focus){
+ if(!item||!active||paused||performance.now()<interactAt)return;
+ interactAt=performance.now()+240;
+ const k=item.id,[label,message,switchOff]=items[k];
+ if(k==='album'){pageIndex=0;showPhoto();openDialog('photos');return}
+ const on=switchOff?!itemOn(k):true;
+ if(doors.includes(k)&&inSwing(player.x,player.z,playerRadius)){
+  toast('Сделайте шаг назад, чтобы освободить место для дверцы.',2300);return;
+ }
+ if(switchOff||k==='kettle')states[k]=on;
+ effect(k,on);dirty=true;
+ if(k==='kettle'){clearTimeout(toasts.steam);toasts.steam=setTimeout(()=>{states.kettle=false;dirty=true},3100)}
+ if(k==='exit'&&clock-quitTime<2.8&&quitTime>0){menu();return}
+ if(k==='exit'){quitTime=clock;toast('Вернуться в главное меню? Нажмите ещё раз.',2700)}
+ else if(on&&message)toast(message,3500);
+ else id('toast').classList.remove('show');
+ if(k===focus?.id)$('#action b').textContent=states[k]&&switchOff?switchOff:label;
+}
+action.onclick=()=>act();
+function turn(x,y){
+ player.yaw-=x;player.pitch=clamp(player.pitch-y,-1.47,1.42);dirty=true;
+}
+function drag(x,y,mouse){
+ const k=+id('sense').value*(mouse?.0033:2.52/Math.max(330,Math.min(innerHeight,innerWidth)));
+ turn(x*k,y*k);
+}
+function stickMove(e){
+ const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
+ const d=Math.max(1,Math.hypot(x,z)),k=Math.min(d/(r.width*.312),1);
+ dx=x/d*k;dz=z/d*k;$('#joy i').style.transform='translate('+dx*r.width*.288+'px,'+dz*r.width*.288+'px)';
+}
+stick.onpointerdown=e=>{
+ if(stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e);e.preventDefault();
+};
+stick.onpointermove=e=>{if(stickId===e.pointerId)stickMove(e)};
+stick.onpointercancel=stick.onlostpointercapture=stick.onpointerup=e=>{
+ if(stickId!==e.pointerId)return;stickId=null;dx=0;dz=0;$('#joy i').style.transform='';
+};
+view.onpointerdown=e=>{
+ if(!active||paused||lookId!==null)return;
+ if(document.pointerLockElement){act();return}
+ lookId=e.pointerId;view.setPointerCapture(lookId);look={x:e.clientX,y:e.clientY,moved:0,stamp:performance.now()};
+ e.preventDefault();
+};
+view.onpointermove=e=>{
+ if(lookId!==e.pointerId||!active||paused||document.pointerLockElement)return;
+ const x=e.clientX-look.x,y=e.clientY-look.y;
+ look.moved+=Math.hypot(x,y);look.x=e.clientX;look.y=e.clientY;
+ if(look.moved>3)drag(x,y,e.pointerType==='mouse');
+};
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view&&active&&!paused)drag(e.movementX,e.movementY,true)});
+view.onpointerup=e=>{
+ if(lookId!==e.pointerId)return;
+ if(look.moved<7&&performance.now()-look.stamp<550){
+  const t=aim(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,true);
+  if(t)act(t);
+  else if(e.pointerType==='mouse'&&view.requestPointerLock&&!document.pointerLockElement){
+   try{view.requestPointerLock()?.catch(()=>{})}catch{}
+  }
+ }
+ look=lookId=null;
+};
+view.onpointercancel=view.onlostpointercapture=e=>{if(e.pointerId===lookId)look=lookId=null};
+let wasLocked=false;
+document.addEventListener('pointerlockchange',()=>{
+ if(wasLocked&&!document.pointerLockElement&&active&&!paused)openDialog('pauseMenu');
+ wasLocked=!!document.pointerLockElement;
+});
+document.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){
+  if(!e.repeat){if(dialog)closeDialog();else if(active)openDialog('pauseMenu')}
+  return;
+ }
+ if(!active||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(dialog){if(dialog==='photos'&&e.code.startsWith('Arrow'))flip(e.code==='ArrowLeft'?-1:1);if(e.code==='KeyM'&&dialog==='overview')closeDialog();return}
+ if(e.code==='KeyM'){openDialog('overview');return}
+ if(e.code==='KeyE'&&!e.repeat){act();return}
+ if(e.code==='KeyP'&&!e.repeat){openDialog('pauseMenu');return}
+ if(/^(Key[WASD]|Arrow.*|Shift.*)$/.test(e.code)){keySet.add(e.code);e.preventDefault()}
+});
+document.addEventListener('keyup',e=>keySet.delete(e.code));
+window.addEventListener('blur',release);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused)openDialog('pauseMenu')});
+window.addEventListener('resize',()=>{if(world){world.resize(id('quality').value);dirty=true}});
+window.addEventListener('contextmenu',e=>{if(active)e.preventDefault()});
+view.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active){openDialog('pauseMenu');id('resident').textContent='Восстанавливаем графику…'}});
+view.addEventListener('webglcontextrestored',()=>{id('resident').textContent=name+' · Квартира 47';dirty=true});
+function canStand(x,z){
+ const r=playerRadius;
+ if(blockedByDoor(x,z,r,states))return false;
+ for(const b of world.blocks){
+  const X=x-clamp(x,b[0],b[2]),Z=z-clamp(z,b[1],b[3]);
+  if(X*X+Z*Z<r*r)return false;
+ }
+ return x>.1&&x<9&&z>.1&&z<6;
+}
+const key=k=>+keySet.has(k);
+function move(dt){
+ const a=key('ArrowRight')-key('ArrowLeft');
+ if(a)turn(a*dt*1.86,0);
+ const x=key('KeyD')-key('KeyA')+dx;
+ const z=key('KeyS')-key('KeyW')-key('ArrowUp')+key('ArrowDown')+dz;
+ const len=Math.hypot(x,z),pace=key('ShiftLeft')?2.45:1.58;
+ let distance=0;
+ if(len>.075){
+  const f=dt*pace/Math.max(1,len),sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
+  const u=f*(cs*x+sn*z),v=f*(cs*z-sn*x);
+  const px=player.x,pz=player.z;
+  if(canStand(px+u,pz))player.x+=u;
+  if(canStand(player.x,pz+v))player.z+=v;
+  distance=Math.hypot(player.x-px,player.z-pz);
+  dirty=true;walk+=distance;foot+=distance;
+  if(foot>.632){step();foot%=.632}
+  updateRoom();
+ }
+ const y=1.55+((distance>0&&!reduced)?.017*Math.sin(walk*9.94):0);
+ if(Math.abs(y-player.y)>.0005){player.y=y;dirty=true}
+}
+function frame(now){
+ if(!active)return;
+ requestAnimationFrame(frame);if(paused)return;
+ const dt=clamp((now-last)*.001,0,.25);last=now;clock+=dt;
+ const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
+ for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
+ if(advanceDoors(states,reduced?1:dt))dirty=true;
+ const maxRate=id('quality').value==='low'?30:60;
+ const animated=states.tv||states.kettle;
+ if((dirty||animated||(!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
+  world.draw(player,clock,states,dirty&&!wallTick,actual,wallSecond);prompt();prevDraw=now;dirty=false;
+ }
+}
+
