@@ -511,6 +511,7 @@ export async function makeWorld(canvas,progress){
    for(let other of mirrors)other.obj.visible=true;
   }
  }
+ let neighbor;
  function draw(player,t,states,moving=false,actual=localTime(),clockSecond=0){
   if(quality==='auto'&&moving&&t>0){
    const delta=t-lastDraw;
@@ -522,6 +523,7 @@ export async function makeWorld(canvas,progress){
   lastDraw=t;
   camera.position.set(player.x,player.y,player.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+  if(player.neighbor){neighbor.render(renderer,camera);return}
   if(player.stair){
    setYardSeason(actual.season);
    stairwell.update(actual,yardUniform.value,player.ground,t);
@@ -567,7 +569,7 @@ export async function makeWorld(canvas,progress){
   renderer.render(scene,camera);
  }
  resize();progress(1);
- return {draw,resize,prepareStair,setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
+ return {draw,resize,prepareStair,setNeighbor(value){neighbor=value},setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
   propBlocks:(x,z,r)=>moveItems.some(item=>item!==held&&item.p.y<.08&&Math.hypot(x-item.p.x,z-item.p.z)<item.r+r),
   get held(){return held},ratio:()=>ratio};
 }

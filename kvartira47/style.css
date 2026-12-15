@@ -152,3 +152,25 @@ select{max-width:116px;color:var(--gold);padding:4px 0;background:#2c1e14;border
 #crossfade.crossing{animation:k47-cross .37s ease-out both}
 @keyframes k47-cross{0%,34%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#crossfade.crossing{animation:none}}
+
+#sheet .locked{max-width:356px;padding:31px 30px 21px;text-align:center;background:radial-gradient(ellipse at 50% 0%,#403528,#211c17 87%);border-color:#f6dba352}
+#sheet .locked h2{margin:0 12px 8px;font-size:26px}
+#lock p{font-size:15px;min-height:26px;color:#eddfce}
+#lock .slots{display:flex;justify-content:center;align-items:center;gap:21px;margin:17px auto 26px}
+#lock i{width:13px;height:13px;border:1.5px solid var(--gold);border-radius:50%;transition:background .1s}
+#lock i.filled{background:var(--gold);box-shadow:0 0 12px #ecbb7155}
+#lock .numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#lock .numbers[aria-busy=true]{opacity:.54;pointer-events:none}
+#lock button{font-size:23px;background:linear-gradient(180deg,#ffffff10,#ffffff07);border:1px solid #fff2dd38;border-radius:12px;min-height:clamp(46px,7vh,62px);touch-action:manipulation}
+#lock button.aux{font-size:16px;color:var(--gold);background:none;border-color:transparent}
+#lock button:last-child{font-size:24px}
+#lock button:is(:hover,:active){background-color:#fcdc9b24;border-color:#fff1b980}
+#sheet .locked #ok{height:39px;margin-top:12px;background:none;color:var(--gold);box-shadow:none}
+@media(max-height:520px) and (min-width:500px){
+ #sheet .locked{max-width:560px;padding:23px 34px 18px 16px}
+ #sheet .locked h2{position:absolute;width:43%;top:21%;font-size:22px}
+ #lock .numbers{width:50%;margin-left:auto;gap:6px}
+ #lock p,#lock .slots,#sheet .locked #ok{position:absolute;width:42%;left:5%;top:39%;margin:0}
+ #lock .slots{top:60%}
+ #sheet .locked #ok{top:71%}
+}

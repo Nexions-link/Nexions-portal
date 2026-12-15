@@ -1,4 +1,5 @@
-import {makeWorld} from './world.js?v=18';
+import {makeWorld} from './world.js?v=20';
+import {pad} from './door.js?v=20';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
 import {audioOn,begin,step,effect,quiet,connectTelevisionSound} from './sound.js?v=18';
@@ -34,7 +35,7 @@ const tv=makeTvPlayer({
  update:()=>{world?.setTvSignal(tv.texture,tv.ready);dirty=true},
  onError:()=>toast('Кассета не загрузилась. Выключите телевизор и попробуйте ещё раз.')
 });
-const tvHere=()=>!player.stair&&(current==='Гостиная'||current==='Прихожая');
+const tvHere=()=>!player.stair&&!player.neighbor&&(current==='Гостиная'||current==='Прихожая');
 const tvMix=()=>({near:tvHere(),level:tvLevel(player.x,player.z,current),audible:sound});
 const syncTv=()=>{const {near,level,audible}=tvMix();tv.sync(active&&!paused&&states.tv,near,level,audible)};
 const changeCassette=(file)=>{
@@ -59,6 +60,23 @@ cassetteInput.onchange=()=>{
 };
 const spawn=()=>({x:4.29,z:5.705,y:1.55,yaw:-.018,pitch:-.116});
 let player=spawn(),states={},toasts={},tipTimer;
+let neighbor=null;
+const landing46=()=>({...floorSpawn(2),x:2.305,z:4.576,pitch:-.182});
+const direct46=()=>location.hash==='#46';
+const entryLabel=()=>direct46()?'К двери №46':'Войти в квартиру';
+$('#enter span').textContent=entryLabel();
+const keypad=pad(id('lock'),scene=>{
+ if(dialog!=='lock'||!active||!player.stair){scene.dispose();return}
+ neighbor=scene;world.setNeighbor(scene);scene.installMap(visit);
+ id('resident').textContent='Квартира 46';
+ closeDialog();crossTo(scene.entry);
+ tip('Нажмите на название комнаты, чтобы открыть план квартиры №46.',4400)
+});
+function forgetNeighbor(){
+ if(!neighbor)return;
+ neighbor.dispose();neighbor=null;world.setNeighbor(null);
+ id('resident').textContent='Квартира 47';
+}
 let actual=localTime(),wallSecond=-1;
 function syncTime(){
  const second=Math.floor(Date.now()/1000);
@@ -115,7 +133,7 @@ button.onclick=async()=>{
   id('error').textContent=view.getContext('webgl2')||view.getContext('webgl')?'Не удалось загрузить квартиру. Проверьте соединение и попробуйте ещё раз.':'Для игры нужен браузер с включённым WebGL.';
   started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
  }
- player=floorSpawn(0);world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
+ player=floorSpawn(0);if(direct46())player=landing46();world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
  syncTime();world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
  id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
@@ -125,6 +143,7 @@ button.onclick=async()=>{
  world.prepareStair().catch(()=>{}); // Retry at the door if preloading failed.
  last=performance.now();prevDraw=0;requestAnimationFrame(frame);
  tip(touch?'Идите джойстиком, смотрите по сторонам свайпом. Нажмите на название комнаты, чтобы открыть план.':'WASD — идти · Зажмите мышь для обзора · E — действие · M — план',6300);
+ if(direct46()){id('tip').classList.remove('show');openDialog('lock')}
  setTimeout(()=>{if(active)id('front').hidden=true},570);
 };
 function release(){
@@ -132,10 +151,10 @@ function release(){
  if(document.pointerLockElement)document.exitPointerLock();
 }
 function menu(){
- tv.power(false,tvMix());
+ tv.power(false,tvMix());forgetNeighbor();
  closeDialog();active=started=false;quiet();release();current='';focus=null;action.hidden=true;
  for(let h of Object.values(toasts))clearTimeout(h);toasts={};
- button.disabled=false;$('#enter span').textContent='Войти в квартиру';
+ button.disabled=false;$('#enter span').textContent=entryLabel();
  id('front').hidden=false;id('front').classList.remove('leaving');id('hud').hidden=id('pauseBtn').hidden=true;id('guide').focus({preventScroll:true});
 }
 const memories=[
@@ -162,12 +181,14 @@ let backToMenu=false;
 function openDialog(kind,back=false){
  if(kind==='overview'&&player.stair)kind='levels';
  if(started&&!active)return;
+ if(kind==='lock'||dialog==='lock')keypad.clear();
+ id('modalTitle').parentElement.classList.toggle('locked',kind==='lock');
  dialog=kind;paused=true;backToMenu=back;release();if(active)audioOn(false);syncTv();
  id('showPlan').textContent=player.stair?'Этажи парадной':'План квартиры';
- id('modalTitle').textContent=({pauseMenu:'Пауза',overview:'План квартиры',levels:'Этажи парадной',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
- for(const item of ['pauseMenu','overview','explain','photos','levels'])id(item).hidden=item!==kind;
+ id('modalTitle').textContent=({lock:'Квартира №46',pauseMenu:'Пауза',overview:player.neighbor?'План квартиры №46':'План квартиры',levels:'Этажи парадной',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
+ for(const item of ['pauseMenu','overview','explain','photos','levels','lock'])id(item).hidden=item!==kind;
  if(kind==='levels')id('onFloor').textContent=stairName(player);
- id('ok').textContent=kind==='photos'?(pages===notices?'Закрыть':'Закрыть альбом'):back?'Назад':active?'Продолжить':'Понятно';
+ id('ok').textContent=kind==='lock'?'Отмена':kind==='photos'?(pages===notices?'Закрыть':'Закрыть альбом'):back?'Назад':active?'Продолжить':'Понятно';
  id('sheet').hidden=false;id('ok').focus({preventScroll:true});
  if(kind==='overview'){
   for(const g of document.querySelectorAll('[data-room]'))g.classList.toggle('current',g.dataset.room===current);
@@ -177,6 +198,7 @@ function openDialog(kind,back=false){
 }
 function closeDialog(){
  if(dialog&&backToMenu){openDialog('pauseMenu');return}
+ if(dialog==='lock')keypad.clear();
  id('sheet').hidden=true;paused=false;dialog='';dirty=true;last=performance.now();
  if(active){audioOn(sound,true);view.focus({preventScroll:true})}syncTv();
 }
@@ -197,8 +219,14 @@ const places={
 function visit(room){
  if(player.stair)return;
  if(world?.held){closeDialog();toast('Поставьте предмет, прежде чем переходить через план.',2850);return}
+ if(player.neighbor){
+  const next=neighbor.jump(room);if(!next)return;
+  player=next;
+ }else{
  const [x,z,yaw,pitch]=places[room];
- player={x,z,y:1.55,yaw,pitch};focus=null;action.hidden=true;id('reticle').classList.remove('active');
+ player={x,z,y:1.55,yaw,pitch};
+ }
+ focus=null;action.hidden=true;id('reticle').classList.remove('active');
  updateRoom();backToMenu=false;closeDialog();id('tip').classList.remove('show');id('toast').classList.remove('show');
 }
 for(const g of document.querySelectorAll('[data-room]')){
@@ -206,7 +234,7 @@ for(const g of document.querySelectorAll('[data-room]')){
  g.onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();visit(g.dataset.room)}};
 }
 function updateRoom(){
- const r=player.stair?stairName(player):room(player.x,player.z);
+ const r=player.stair?stairName(player):player.neighbor?neighbor.at(player.x,player.z):room(player.x,player.z);
  if(r!==current){current=r;id('room').textContent=r;id('roomBtn').setAttribute('aria-label',player.stair?r:'План квартиры');}
 }
 const items={
@@ -236,6 +264,7 @@ function updateCarry(){
 const itemOn=k=>circuits.includes(k)?circuitOn(states,k,actual):!!states[k];
 function aim(sx=0,sy=0,loose=false){
  if(!world)return null;
+ if(player.neighbor)return neighbor.pick(world.camera,sx,sy);
  if(world.held)return placementItem;
  const f=Math.tan(world.camera.fov*Math.PI/360),a=player.yaw,p=player.pitch;
  if(player.stair)return stairAim(player,sx*f*world.camera.aspect,sy*f);
@@ -266,7 +295,7 @@ function prompt(){
  }
  if(next){
   const pair=items[next.id];
-  const value=next.id==='portable'?'Взять: '+next.prop.label.toLowerCase():next.id==='place'?'Поставить':next.number===53?'Прочитать записку':next.id==='knock'||next.id==='bell'?pair[0]+next.number:itemOn(next.id)&&pair[2]?pair[2]:pair[0];
+  const value=next.label?next.label:next.id==='knock'&&next.number===46?'Ввести код · №46':next.id==='portable'?'Взять: '+next.prop.label.toLowerCase():next.id==='place'?'Поставить':next.number===53?'Прочитать записку':next.id==='knock'||next.id==='bell'?pair[0]+next.number:itemOn(next.id)&&pair[2]?pair[2]:pair[0];
   const b=$('#action b');if(b.textContent!==value)b.textContent=value;
  }
 
@@ -284,6 +313,7 @@ async function crossTo(destination){
   finally{clearTimeout(timer);crossing=false}
   if(paused||!active||player!==source||world.held)return;
  }
+ if(player.neighbor&&!destination.neighbor)forgetNeighbor();
  player=destination;
  focus=null;action.hidden=true;id('reticle').classList.remove('active');
  id('tip').classList.remove('show');id('toast').classList.remove('show');
@@ -291,7 +321,7 @@ async function crossTo(destination){
  keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
  dirty=true;effect('doorway');updateRoom();
 }
-id('leaveFlat').onclick=()=>{backToMenu=false;closeDialog();crossTo(stairSpawn())};
+id('leaveFlat').onclick=()=>{backToMenu=false;closeDialog();crossTo(player.neighbor?landing46():stairSpawn())};
 for(let floor=5;floor>=0;--floor){
  const btn=document.createElement('button'),info=document.createElement('span');
  btn.className='option';btn.textContent=floor?floor+' этаж':'Вход';
@@ -306,6 +336,13 @@ function act(item=focus,sx=0,sy=0){
  if(!item||!active||paused||performance.now()<interactAt)return;
  interactAt=performance.now()+240;
  const k=item.id;
+ if(player.neighbor){
+  if(k==='out'){crossTo(landing46());return}
+  const msg=neighbor.act(k,player);
+  if(msg)toast(msg,1800);else effect(k==='cool'||k==='freeze'?'fridge':k==='sleep'||k==='wc'||k==='balcony'?'doorway':'lamp');
+  dirty=true;return
+ }
+ if(k==='knock'&&item.number===46){openDialog('lock');return}
  if(k==='portable'){
   if(world.takeProp(item.prop)){
    updateCarry();effect('pickup');dirty=true;
@@ -406,6 +443,9 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(!active||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(dialog==='lock'&&(/^[0-9]$/.test(e.key)||['Delete','Backspace'].includes(e.key))){
+  e.preventDefault();if(!e.repeat)keypad.press(e.key);return
+ }
  if(dialog){if(dialog==='photos'&&e.code.startsWith('Arrow'))flip(e.code==='ArrowLeft'?-1:1);if(e.code==='KeyM'&&(dialog==='overview'||dialog==='levels'))closeDialog();return}
  if(e.code==='KeyM'){openDialog('overview');return}
  if(e.code==='KeyE'&&!e.repeat){act();return}
@@ -421,6 +461,7 @@ view.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active){openD
 view.addEventListener('webglcontextrestored',()=>{id('resident').textContent='Квартира 47';dirty=true});
 function canStand(x,z){
  const r=playerRadius;
+ if(player.neighbor)return neighbor.free(x,z,r);
  if(world.propBlocks(x,z,r))return false;
  if(blockedByDoor(x,z,r,states))return false;
  for(const b of world.blocks){
@@ -466,12 +507,13 @@ function frame(now){
  const dt=clamp((now-last)*.001,0,.25);last=now;clock+=dt;
  const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
  for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
+ if(player.neighbor&&neighbor.tick(reduced?1:dt,player))dirty=true;
  if(advanceDoors(states,reduced?1:dt))dirty=true;
  if(advanceTulle(states,dt,reduced))dirty=true;
  const maxRate=id('quality').value==='low'?30:60;
  syncTv();
  const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle;
- if((dirty||animated||(!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
+ if((dirty||animated||(!player.neighbor&&!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
   world.draw(player,clock,states,dirty&&!wallTick,actual,wallSecond);prompt();prevDraw=now;dirty=false;
  }
 }

@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и пройдитесь по парадной пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=10">
+  <link rel="stylesheet" href="./style.css?v=20">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -89,6 +89,11 @@
     <p id="where"></p><p class="mapHelp">Нажмите на комнату, чтобы перейти в неё.</p>
     <button id="leaveFlat" class="option">Выйти в парадную <span aria-hidden="true">→</span></button>
    </div>
+   <div id="lock" hidden>
+    <p role="status" aria-live="polite">Введите код доступа</p>
+    <div class="slots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="numbers" role="group" aria-label="Цифровая клавиатура"></div>
+   </div>
    <div id="levels" hidden>
     <p id="onFloor"></p>
     <div id="landings"></div>
@@ -115,6 +120,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=19"></script>
+<script type="module" src="./game.js?v=20"></script>
 </body>
 </html>
