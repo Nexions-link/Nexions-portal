@@ -17,18 +17,17 @@ let sound=get('audio','1')==='1',active=false,dialog='',world,loading,started=fa
 let last=0,clock=0,dirty=true,prevDraw=0,current='',walk=0,foot=0,targets=[],focus=null;
 const view=id('view'),button=id('enter'),stick=id('joy'),action=id('action');
 let stickId=null,lookId=null,dx=0,dz=0,look=null,interactAt=0;
-// Set a default asset only for a clip cleared for public publication.
-const defaultCassette=null;
+// The public tape is fetched only when the television is switched on.
+const defaultCassette=new URL('./assets/tv-98.mp4?v=19',import.meta.url).href;
 let cassetteUrl=null,cassetteEdits=0;
 const cassetteInput=id('cassetteInput'),cassetteLoad=id('cassetteLoad'),cassetteClear=id('cassetteClear');
 const setCassette=blob=>{
  if(cassetteUrl)URL.revokeObjectURL(cassetteUrl);
  cassetteUrl=blob?URL.createObjectURL(blob):null;
  cassetteClear.hidden=!cassetteUrl;
- cassetteLoad.textContent=cassetteUrl?'Заменить видео для телевизора':'Выбрать видео для телевизора';
+ cassetteLoad.textContent=cassetteUrl?'Заменить своё видео':'Выбрать своё видео';
 };
-if(defaultCassette){cassetteLoad.hidden=cassetteClear.hidden=true}
-else loadCassette().then(file=>{if(file&&!cassetteEdits)setCassette(file)}).catch(()=>{});
+loadCassette().then(file=>{if(file&&!cassetteEdits)setCassette(file)}).catch(()=>{});
 const tv=makeTvPlayer({
  src:()=>cassetteUrl||defaultCassette,
  connect:connectTelevisionSound,
