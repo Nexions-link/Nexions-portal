@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#170e09">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Квартира 47 · Nexions</title>
-  <meta name="description" content="Санкт-Петербург, лето 1998 года. Загляните в бабушкину квартиру в небольшой 3D-игре от первого лица.">
+  <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и пройдитесь по парадной пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=9">
+  <link rel="stylesheet" href="./style.css?v=10">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -87,6 +87,12 @@
      <g id="here"><path d="M-.2-.28L0-.6l.2.32z" fill="#eac279" stroke="none"/><circle fill="#eaac53" stroke="#fff5da" r=".112"/></g>
     </svg>
     <p id="where"></p><p class="mapHelp">Нажмите на комнату, чтобы перейти в неё.</p>
+    <button id="leaveFlat" class="option">Выйти в парадную <span aria-hidden="true">→</span></button>
+   </div>
+   <div id="levels" hidden>
+    <p id="onFloor"></p>
+    <div id="landings"></div>
+    <p class="mapHelp">Нажмите на этаж, чтобы перейти туда.</p>
    </div>
    <div id="photos" hidden>
     <img id="photo" alt="Семейная фотография" width="320" height="320">
@@ -106,6 +112,6 @@
  </div>
 </main>
 <div id="crossfade" aria-hidden="true"></div>
-<script type="module" src="./game.js?v=9"></script>
+<script type="module" src="./game.js?v=10"></script>
 </body>
 </html>

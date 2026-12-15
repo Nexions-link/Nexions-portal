@@ -1,228 +1,154 @@
 import * as T from './vendor/three.js';
-import {H,W,END,FRONT,WINDOW,N,STEP,doorPlan} from './stair-route.js?v=9';
+import {H,MID,W} from './stair-route.js?v=10';
 
-const q=Math.PI/2;
-function drawing(w,h,paint,repeat=true){
- const cn=document.createElement('canvas');cn.width=w;cn.height=h;
- paint(cn.getContext('2d'),w,h);
- const t=new T.CanvasTexture(cn);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
- if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping;
- return t;
-}
-export function makeStairwell(){
- let seed=547;const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const scene=new T.Scene(), boxes=new Map(), rods=new Map(), labels=new Map();
- const lit=(color,map=null,roughness=.91)=>new T.MeshStandardMaterial({color,map,roughness});
- const basic=(color,map=null,alpha=false)=>new T.MeshBasicMaterial({color,map,transparent:alpha,depthWrite:!alpha});
- const cement=drawing(512,512,(c,w,h)=>{
-  const d=c.createImageData(w,h);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const k=4*(y*w+x), a=156+7*Math.sin(x*.024+Math.cos(y*.037))+5*Math.sin(y*.08+x*.017)+35*(r()-.5);
-   d.data[k]=a+4;d.data[k+1]=a+2;d.data[k+2]=a-4;d.data[k+3]=255;
+const vertexShader=`
+ attribute vec2 lm;
+ attribute vec3 incident;
+ attribute float electric;
+ attribute vec4 surface;
+ varying vec2 tex,lightCoord;
+ varying vec3 vNorm,point,lit;
+ varying float electricLevel;
+ varying vec4 pigment;
+ void main(){
+  tex=uv;lightCoord=lm;vNorm=normal;point=position;
+  lit=incident;electricLevel=electric;pigment=surface;
+  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+ }`;
+const fragmentShader=`
+ uniform sampler2D diffuseMap,dayMap,lampMap,yard;
+ uniform int mode;
+ uniform float daylight,twilight,power,winter,time;
+ varying vec2 tex,lightCoord;
+ varying vec3 vNorm,point,lit;
+ varying float electricLevel;
+ varying vec4 pigment;
+ float hash(vec2 p){return fract(sin(dot(mod(p,1000.),vec2(12.9898,78.233)))*43758.5453);}
+ float snow(vec2 uv,float size,float speed){
+  vec2 grid=uv*size+vec2(.36*sin(time*1.41),time*speed);
+  float n=hash(floor(grid));
+  return smoothstep(.83,1.,n)*(1.-smoothstep(.013,.052,length(fract(grid)-vec2(.34+n*.23,.73*n))));
+ }
+ vec3 courtyard(vec3 V){
+  // The view is shared across all four landings. Parallax and the horizon
+  // shift with the eye instead of repeating a photograph on every window.
+  vec2 slope=vec2(-V.x,-V.y)/max(V.z,.13);
+  vec2 st=vec2(.49,.486)+vec2(point.x-1.55,point.y-6.835)*vec2(.029,.049)
+    +atan(slope)*vec2(.338,.532);
+  vec3 outdoor=texture2D(yard,clamp(st,vec2(.003),vec2(.997))).rgb;
+  outdoor=mix(outdoor,vec3(.69,.759,.81),smoothstep(.942,1.08,st.y));
+  outdoor=mix(outdoor,vec3(.55,.53,.44)+winter*.32,1.-smoothstep(-.11,.07,st.y));
+  vec3 day=outdoor*1.05+vec3(.178,.174,.159);
+  vec3 night=outdoor*vec3(.137,.192,.30)+vec3(.025,.034,.057);
+  vec3 scene=mix(night,day,daylight)+twilight*vec3(.123,.067,.024);
+  if(winter>.5)scene+=.41*(snow(st,46.,1.16)+snow(st+vec2(1.37),27.,1.47));
+  vec2 a=abs(tex-.5);
+  float grime=smoothstep(.35,.52,max(a.x,a.y));
+  vec3 streaks=texture2D(diffuseMap,tex*vec2(2.1,1.85)).rgb;
+  return scene*(.953-.13*grime)+(.046+.21*grime)*streaks*(.33+.67*daylight)
+    +vec3(.11,.083,.05)*pow(1.-V.z,3.)*power;
+ }
+ void main(){
+  vec3 N=normalize(vNorm),V=normalize(cameraPosition-point);
+  vec4 pixel=texture2D(diffuseMap,tex);
+  if(mode==2&&pixel.a<.32)discard;
+  vec3 base=pigment.rgb*(mode==0?vec3(1.):pixel.rgb);
+  bool chart=lightCoord.x>.00001;
+  vec3 D=2.2566*(chart?texture2D(dayMap,lightCoord).rgb:lit);
+  float L=2.2566*(chart?texture2D(lampMap,lightCoord).r:electricLevel);
+  vec3 cool=mix(vec3(.12,.164,.253),vec3(1.01,1.,.959),daylight);
+  vec3 warm=vec3(1.0,.834,.617);
+  vec3 light=sqrt(D*D*cool*cool+L*L*warm*warm*power);
+  vec3 col=base*light;
+  if(mode==3)col=courtyard(V);
+  else if(mode==4)col=vec3(1.37,1.16,.83)*(.79+.21*power);
+  else if(mode==5)col=mix(vec3(.18,.235,.293),pixel.rgb*.9+.28,daylight);
+  else{
+   float edge=pow(1.-clamp(abs(dot(N,V)),0.,1.),3.);
+   vec3 refl=reflect(-V,N);
+   float wx=point.x-point.z*refl.x/min(-.002,refl.z);
+   float glint=(1.-smoothstep(.6,.95,abs(wx-1.55)))*step(.05,-refl.z);
+   float ceiling=pow(max(0.,refl.y),9.);
+   col+=pigment.w*(edge*.106+glint*daylight*.215+ceiling*warm*.13*power+.014)*min(light,1.);
+   if(mode==2)col=mix(col,base*.94,.27);
   }
-  c.putImageData(d,0,0);
-  for(let i=0;i<17000;i++){
-   const x=r()*w,y=r()*h, a=r(),s=.35+r()*(i%13===0?5:1.6);
-   c.fillStyle=a>.55?'rgba(246,239,216,.45)':'rgba(41,36,32,.32)';
-   c.beginPath();c.ellipse(x,y,s,.55*s,r()*6,0,Math.PI*2);c.fill();
+  vec3 over=max(col-.79,vec3(0.));
+  col=min(vec3(.79),col)+.23*(1.-exp(-over*4.85));
+  col=clamp((col-.394)*1.087+.382,0.,1.);
+  gl_FragColor=vec4(col*vec3(1.017,1.,.977)+vec3(.017,.01,.009),1.);
+ }`;
+
+const directory='./assets/entry/';
+export async function makeStairwell(loader,shared,binary){
+ const scene=new T.Scene(),maps=new Map(shared);
+ const files=['gravel','leather','paint','chalk','print','light','electric'];
+ const load=files.map(async key=>{
+  const t=await loader.loadAsync(directory+key+'.webp?v=10');
+  if(key==='light'||key==='electric'){
+   t.flipY=false;t.minFilter=T.LinearFilter;t.generateMipmaps=false;
+  }else{
+   if(key!=='print')t.wrapS=t.wrapT=T.MirroredRepeatWrapping;
+   t.anisotropy=4;
   }
-  for(let i=0;i<12;i++){
-   let x=r()*w,y=r()*h;
-   c.beginPath();c.moveTo(x,y);
-   for(let j=0;j<7;j++){x+=1+r()*11;y+=(r()-.63)*13;c.lineTo(x,y)}
-   c.strokeStyle='rgba(53,45,38,.22)';c.lineWidth=.85;c.stroke();
-  }
+  maps.set(key,t);
  });
- const plaster=drawing(256,256,(c,w,h)=>{
-  c.fillStyle='#efe2ca';c.fillRect(0,0,w,h);
-  for(let i=0;i<8200;i++){const a=r();c.fillStyle=a>.45?'#ab95782e':'#f9f0d477';c.fillRect(r()*w,r()*h,1+r()*3,1+r()*3)}
-  for(let i=0;i<100;i++){const x=r()*w;c.fillStyle='#9c856329';c.fillRect(x,r()*h,.5+r()*1.7,r()*60)}
- });
- const grain=drawing(128,256,(c,w,h)=>{
-  c.fillStyle='#decaaf';c.fillRect(0,0,w,h);
-  for(let i=0;i<610;i++){const x=r()*w;c.strokeStyle=i%2?'#85624648':'#fff6d452';c.beginPath();c.moveTo(x,0);c.bezierCurveTo(x-3,85,x+4,165,x,h);c.lineWidth=.25+r()*1.8;c.stroke()}
- });
- const m={con:lit(0xd0c8b7,cement),riser:lit(0xa6a198,cement),edge:lit(0x918672,cement),
-  white:lit(0xe5ddd0,plaster),green:lit(0x7d9281,plaster),stripe:lit(0x707c6c),night:lit(0x52483e,plaster),
-  steel:lit(0x333632),wood:lit(0x8e5938,grain,.62),flaked:lit(0xa4a28d,plaster),glass:basic(0xa8becd),
-  bulb:basic(0xffe6af),brass:lit(0xa38558,null,.47),black:lit(0x272925),mail:lit(0x626e64),
-  ash:lit(0x58554c),butt:lit(0xc9a477),paper:lit(0xdbd1b5),tape:lit(0x9b834e),
-  mat:[lit(0x774231,grain,.8),lit(0x798263,plaster),lit(0x704835,grain,.58),lit(0x505652,plaster),lit(0x925f37,grain)],
-  trim:[lit(0x5b3928),lit(0x61694e),lit(0x512d20),lit(0x383c37),lit(0x694427)]};
- const obj=new T.Object3D(), vec=new T.Vector3(), middle=new T.Vector3(), up=new T.Vector3(0,1,0);
- const boxGeo=new T.BoxGeometry(1,1,1),radGeo=new T.CylinderGeometry(1,1,1,8);
- function add(map,material){
-  if(!map.has(material))map.set(material,[]);
-  obj.updateMatrix();map.get(material).push(obj.matrix.clone());
+ const [{meta},buffer]=await Promise.all([
+  fetch(directory+'flat.json?v=10').then(r=>r.json()),binary(directory+'flat.bin?v=10'),...load
+ ]);
+ let offset=0;
+ function take(Type,n){
+  const view=new Type(buffer,offset,n);
+  offset=(offset+view.byteLength+3)&~3;
+  return view;
  }
- function box(x,y,z,a,b,d,material,rot=0){
-  obj.position.set(x,y,z);obj.rotation.set(0,rot,0);obj.scale.set(a,b,d);add(boxes,material);
- }
- function beam(a,b,width,material){
-  vec.fromArray(b).sub(middle.fromArray(a));const len=vec.length();
-  obj.position.copy(middle).addScaledVector(vec,.5);obj.quaternion.setFromUnitVectors(up,vec.normalize());
-  obj.scale.set(width,len,width);add(rods,material);
- }
- function decal(x,y,z,w,h,rot,key,paint,unlit=false){
-  if(!labels.has(key)){
-   const t=drawing(512,256,paint,false);
-   labels.set(key,unlit?basic(0xffffff,t,true):new T.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+ const circuits={daylight:{value:1},power:{value:1},twilight:{value:0},winter:{value:0},time:{value:0},
+  dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},yard:{value:shared.get('yard')}};
+ const materials=new Map(),layers=Array.from({length:7},()=>new T.Group());
+ for(const layer of layers)scene.add(layer);
+ for(const [name,n,k,area] of meta){
+  const g=new T.BufferGeometry();
+  const attr=(name,array,count,norm=false)=>g.setAttribute(name,new T.BufferAttribute(array,count,norm));
+  attr('position',Float32Array.from(take(Int16Array,3*n),p=>p/2048),3);
+  attr('normal',take(Int8Array,3*n),3,true);attr('incident',take(Uint8Array,3*n),3,true);
+  attr('electric',take(Uint8Array,n),1,true);attr('surface',take(Uint8Array,4*n),4,true);
+  attr('uv',Float32Array.from(take(Int16Array,2*n),u=>u/1024),2);
+  attr('lm',take(Uint16Array,2*n),2,true);
+  g.setIndex(new T.BufferAttribute(take(n>65535?Uint32Array:Uint16Array,k),1));
+  g.computeBoundingSphere();
+  if(!materials.has(name)){
+   const mode={print:2,outside:3,lit:4,frost:5}[name]??(name?1:0);
+   const tex=maps.get(name)||maps.get('chalk');
+   const uniforms={...circuits,mode:{value:mode},diffuseMap:{value:tex}};
+   materials.set(name,new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide}));
   }
-  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),labels.get(key));
-  mesh.position.set(x,y,z);mesh.rotation.y=rot;scene.add(mesh);return mesh;
+  const obj=new T.Mesh(g,materials.get(name));
+  obj.name=name||'fittings';obj.renderOrder=name==='outside'?2:name==='print'?1:0;
+  layers[area].add(obj);
  }
- function inscription(x,y,z,w,h,rot,text,{ink='#323330',align='center',style='bold 95px Arial',angle=0}={}){
-  return decal(x,y,z,w,h,rot,text,(c,W,H)=>{
-   c.translate(W/2,H/2);c.rotate(angle);c.font=style;c.fillStyle=ink;c.textAlign=align;c.textBaseline='middle';
-   c.fillText(text,0,0,W-22);
-  });
+ const pixels=new Uint8Array(64*64*4);
+ for(let i=0;i<4096;i++){
+  const r=Math.hypot((i%64)-31.5,(i>>6)-31.5)/32;
+  pixels.set([255,255,255,Math.round(255*Math.max(0,1-r)**3)],i*4);
  }
- function buildWall(x,z,l,rot,base,dy=H){
-  box(x,base+.562,z,l,1.124,.13,m.green,rot);
-  box(x,base+1.134,z,l,.021,.132,m.stripe,rot);
-  box(x,base+1.133+(dy-1.133)/2,z,l,dy-1.133,.13,m.white,rot);
- }
- function floorDoor(d,y){
-  const u=(x,h,z,w,t,l,mat)=>box(d.x+x*Math.cos(d.rot)+z*Math.sin(d.rot),y+h,d.z-x*Math.sin(d.rot)+z*Math.cos(d.rot),w,t,l,mat,d.rot);
-  const c=m.trim[d.style], door=m.mat[d.style];
-  u(0,1.075,.026,.97,2.15,.095,c);u(0,1.037,.083,.83,2.05,.035,door);
-  for(let s of [-1,1])u(s*.446,1.062,.081,.053,2.12,.032,c);
-  u(0,2.098,.088,.952,.064,.045,c);
-  if(d.style===0||d.style===2){
-   for(const [h,a] of [[.49,.62],[1.445,.75]]){u(0,h,.107,.63,a,.024,c);u(0,h,.123,.555,a-.074,.017,door)}
-  }else if(d.style===3){
-   for(let i=1;i<5;i++)u(0,.35+i*.286,.106,.755,.006,.003,c);
-  }else if(d.style===1){
-   for(const s of [-1,1])u(s*.26,1.055,.112,.015,1.92,.012,c);
-  }else {
-   for(let i=-3;i<=3;i++)u(i*.103,1.01,.108,.009,1.87,.008,c);
-  }
-  u(.241,.997,.12,.099,.218,.019,c);u(.227,1.066,.161,.112,.022,.066,m.brass);u(.242,.984,.148,.029,.035,.01,m.black);
-  u(0,1.5,.128,.021,.023,.02,m.brass);
-  u(.0,1.764,.126,.159,.087,.013,d.number===47?m.brass:m.black);
-  inscription(d.x+.142*Math.sin(d.rot),y+1.767,d.z+.142*Math.cos(d.rot),.151,.081,d.rot,String(d.number),
-   {ink:d.number===47?'#2d2119':'#ede7cf',style:'bold 164px Arial'});
- }
- const rail=(a,b,x,y0,y1)=>{
-  beam([x,y0+.865,a],[x,y1+.865,b],.025,m.steel);
-  beam([x,y0+.909,a],[x,y1+.909,b],.037,m.wood);
-  const count=10;
-  for(let j=0;j<=count;j++){const v=j/count,z=a+(b-a)*v,y=y0+(y1-y0)*v;
-   beam([x,y+.025,z],[x,y+.87,z],j%count===0?.016:.009,m.steel);}
+ const halo=new T.DataTexture(pixels,64,64);halo.needsUpdate=true;halo.magFilter=T.LinearFilter;
+ const glow=(i,x,y,z,w)=>{
+  const m=new T.SpriteMaterial({map:halo,color:0xffd69a,opacity:.43,blending:T.AdditiveBlending,depthWrite:false,transparent:true});
+  const sprite=new T.Sprite(m);sprite.position.set(x,y,z);sprite.scale.set(w,w,1);layers[i].add(sprite);
  };
  for(let i=0;i<5;i++){
-  const y=i*H,hallD=END-FRONT;
-  box(W/2,y-.12,FRONT+hallD/2,W,.24,hallD,m.con);
-  box(W/2,y-.007,FRONT+.005,W,.014,.026,m.edge);
-  box(W/2,y+2.458,FRONT+hallD/2,W,.042,hallD,m.white);
-  buildWall(W/2,END,W,0,y);buildWall(W,END/2,END,q,y);buildWall(0,END/2,END,q,y);
-  // Wall toward the stair shaft (right-hand service strip).
-  box(2.94,y+1.35,1.57,.14,2.7,3.15,m.white);
-  box(2.86,y+.55,1.57,.02,1.1,3.15,m.green);
-  box(3.84,y+1.35,3.11,1.81,2.7,.15,m.white);
-  box(3.84,y+.55,3.2,1.81,1.1,.035,m.green);
-  for(const d of doorPlan(i))floorDoor(d,y);
-  for(const d of doorPlan(i).filter(d=>d.rot===Math.PI)){
-   box(d.x,y+.006,END-.49,.72,.012,.33,i%2?m.wood:m.night);
-   for(let k=0;k<8;k++)box(d.x,y+.013,END-.62+k*.031,.68,.003,.008,m.black);
-  }
-  // Old porcelain lamp and exposed braided electric cable.
-  box(2.8,y+2.401,4.18,.27,.11,.21,m.flaked);box(2.8,y+2.336,4.18,.226,.025,.166,m.bulb);
-  beam([2.8,y+2.43,4.18],[2.8,y+2.43,5.38],.009,m.black);
-  beam([2.8,y+2.43,5.38],[2.8,y+1.12,5.38],.009,m.black);
-  box(2.8,y+1.12,5.34,.14,.18,.07,m.flaked);
-  inscription(3.55,y+1.69,3.224,1.10,.53,0,(i+1)+' ЭТАЖ',{ink:'#536053',style:'bold 104px Arial'});
-  for(let j=0;j<15;j++){
-   const x=.25+r()*(W-.5),h=.14+r()*.84;
-   box(x,y+h,END-.067,.011+r()*.108,.004+r()*.025,.004,j%3===0?m.flaked:m.stripe);
-  }
-  if(i===0){
-   box(.122,1.066,4.64,.132,2.13,1.23,m.black);
-   for(const z of [4.354,4.93]){
-    box(.196,1.018,z,.038,2.03,.557,m.mail);
-    box(.219,1.378,z,.017,.456,.307,m.black);
-    box(.23,1.378,z,.013,.391,.253,m.glass);
-    box(.237,1.394,z,.017,.367,.019,m.black);
-   }
-   box(.252,1.01,4.66,.102,.048,.161,m.brass);
-   box(.309,.008,4.64,.46,.016,1.11,m.black);
-   inscription(.173,2.277,4.64,.92,.44,q,'ПАРАДНАЯ №3',{ink:'#536053',style:'bold 80px Arial'});
-   for(let row=0;row<2;row++)for(let col=0;col<5;col++){
-    const x=3.19+.26*col,h=.96+.29*row;
-    box(x,h,3.291,.247,.265,.132,m.mail);
-    box(x,h+.044,3.359,.145,.013,.008,m.black);
-    box(x+.065,h-.062,3.362,.029,.03,.01,m.brass);
-   }
-   inscription(3.69,1.51,3.24,1.10,.49,0,'ПОЧТА',{ink:'#536053',style:'bold 91px Arial'});
-  }else if(i===1){
-   inscription(2.38,y+1.49,END-.07,1.41,.7,Math.PI,'Саша + Лена',{ink:'#54433e',style:'italic 88px cursive',angle:-.13});
-   inscription(.071,y+.974,3.82,1.08,.54,q,'СПАРТАК',{ink:'#733b36',style:'bold italic 91px Arial',angle:.11});
-   box(4.4,y+1.43,3.228,.34,.46,.017,m.paper);
-   inscription(4.4,y+1.43,3.241,.33,.32,0,'СУББОТНИК',{ink:'#5d402c',style:'bold 56px Arial',angle:.03});
-  }else if(i===3){
-   inscription(2.6,y+1.43,END-.07,1.43,.58,Math.PI,'НЕ ХЛОПАЙ!',{ink:'#583d32',style:'italic bold 73px Arial',angle:.05});
-  }
-  if(i===4)continue;
-  const mid=y+H/2;
-  box(1.48,mid-.095,WINDOW/2,2.95,.19,WINDOW,m.con);
-  box(1.5,mid+2.033,-.037,3,1.314,.2,m.white);
-  box(1.5,mid+.364,-.037,3,.728,.2,m.green);
-  box(.38,mid+1.042,-.037,.76,.635,.2,m.white);
-  box(2.65,mid+1.042,-.037,.70,.635,.2,m.white);
-  box(1.51,mid+.74,.093,1.92,.105,.369,m.flaked);
-  for(const x of [.782,1.496,2.22])box(x,mid+1.049,.101,.054,.61,.106,m.flaked);
-  box(1.501,mid+1.355,.092,1.495,.055,.12,m.flaked);box(1.501,mid+.946,.108,1.435,.032,.10,m.flaked);
-  box(1.504,mid+1.038,-.18,1.48,.61,.015,m.glass);
-  for(const [x,offset,slope] of [[.753,0,1],[2.187,H/2,-1]]){
-   // Continuous cast-concrete soffit under the individual stair noses.
-   obj.position.set(x,y+offset+H/4-.095,(WINDOW+FRONT)/2);
-   obj.rotation.set(slope*Math.atan2(H/2,FRONT-WINDOW),0,0);
-   obj.scale.set(1.397,.151,Math.hypot(H/2,FRONT-WINDOW));
-   add(boxes,m.riser);
-  }
-  for(let j=0;j<N;j++){
-   const z=FRONT-(j+.5)*STEP;
-   const left=y+(j+1)*H/(2*N),right=y+H/2+(N-j)*H/(2*N);
-   for(const [x,h,edge] of [[.753,left,1],[2.187,right,-1]]){
-    box(x,h-.087,z,1.41,.174,STEP+.001,m.con);
-    box(x,h-.027,z+edge*STEP*.496,1.414,.053,.015,m.riser);
-    box(x,h+.002,z+edge*STEP*.41,1.382,.004,.027,m.edge);
-    for(let k=0;k<3;k++)box(x+(r()-.5)*1.3,h-.008,z+edge*STEP*.497,.016+r()*.06,.014+r()*.015,.005,m.edge);
-   }
-  }
-  rail(FRONT,WINDOW,1.46,y+.066,mid);rail(WINDOW,FRONT,1.52,mid+.06,y+H);
-  if(i===0||i===1){
-   const x=i===0?1.95:.988,z=.167,b=mid+.809;
-   beam([x,b-.01,z],[x,b+.028,z],.081,m.ash);
-   const inner=new T.Mesh(new T.TorusGeometry(.073,.010,7,18),m.ash);inner.rotation.x=-q;inner.position.set(x,b+.031,z);scene.add(inner);
-   for(let j=0;j<6;j++){
-    const xx=x-.04+r()*.085,zz=z-.052+r()*.10;
-    beam([xx,b+.032,zz],[xx+.019,b+.036,zz+.012],.005,m.butt);
-    beam([xx+.018,b+.036,zz+.011],[xx+.025,b+.037,zz+.016],.005,m.paper);
-   }
-  }
+  glow(i+2,MID,H*i+2.308,4.81,1.36);
+  if(i<4)glow(i+2,W-.20,H*(i+.5)+2.003,.73,.975);
  }
- box(W/2,4*H+2.61,1.49,W,.15,3.25,m.white);
- // Compile the repeated stairs, hardware and architectural trim into instanced draw calls.
- for(const [map,geo] of [[boxes,boxGeo],[rods,radGeo]])for(const [mat,matrices] of map){
-  const mesh=new T.InstancedMesh(geo,mat,matrices.length);matrices.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.computeBoundingSphere();scene.add(mesh);
- }
- box(1.5,.65,-.037,3,1.3,.2,m.green);
- const outdoors=basic(0xffffff);
- for(let i=0;i<4;i++){
-  const panel=new T.Mesh(new T.PlaneGeometry(1.41,.591),outdoors);panel.position.set(1.501,(i+.5)*H+1.052,-.15);scene.add(panel);
-  const haze=new T.Mesh(new T.PlaneGeometry(1.41,.59),new T.MeshBasicMaterial({color:0xb3c3cf,opacity:.09,transparent:true,depthWrite:false}));
-  haze.position.copy(panel.position);haze.position.z=.036;scene.add(haze);
- }
- const ambient=new T.HemisphereLight(0xffebcc,0x89766d,1.45);scene.add(ambient);
- const fill=new T.DirectionalLight(0xffecc9,1.16);fill.position.set(-2,6,6);scene.add(fill);
- const blue=new T.DirectionalLight(0xc2dcff,.55);blue.position.set(1,4,-3);scene.add(blue);
- return {scene,update(actual,yard){
-  if(yard&&outdoors.map!==yard){
-   // Share the apartment's seasonal image pixels, not its shading or transform.
-   outdoors.map=yard;outdoors.needsUpdate=true;
+ glow(1,MID,.88,-.41,1.49);
+ return {scene,update(actual,yard,ground,t){
+  circuits.yard.value=yard;circuits.time.value=t;
+  circuits.winter.value=+(actual.season==='winter');
+  circuits.daylight.value=actual.daylight;circuits.twilight.value=actual.twilight;
+  circuits.power.value=actual.autoLights?1:.84-actual.daylight*.51;
+  // Solid slabs occlude distant storeys. Retain the flight on either side of the eye.
+  for(let i=1;i<layers.length;i++){
+   const h=i===1?-H/2:(i-2)*H;
+   layers[i].visible=i===0||Math.abs(ground-h)<=H*2.03;
   }
-  outdoors.color.setRGB(.22+.78*actual.daylight,.26+.74*actual.daylight,.33+.67*actual.daylight);
-  blue.intensity=.14+actual.daylight*.62;ambient.intensity=1.28+actual.daylight*.22;
  }};
 }

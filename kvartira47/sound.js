@@ -43,7 +43,10 @@ export function begin(){
 }
 export function step(stone=false){
  if(!ct||!enabled)return;
- if(stone){noise(765+Math.random()*280,.082,.117);tone(132,.039,.19,.031,'triangle',65);return}
+ if(stone){
+  noise(765+Math.random()*280,.082,.117);tone(132,.039,.19,.031,'triangle',65);
+  tone(109,.121,.24,.011,'triangle',62);tone(92,.195,.22,.006,'sine',58);return;
+ }
  noise(412+Math.random()*135,.092,.218);tone(93+Math.random()*10,0,.134,.043,'sine',51);
  if(++stepCount%6===0)tone(276,.053,.18,.008,'sine',382);
 }
@@ -58,7 +61,24 @@ export function effect(id,on=true){
   tone(on?146:104,on?0:.38,.148,.086,'sine',on?79:47);
   return;
  }
- if(id==='knock'){for(const t of [0,.15,.3])tone(136,t,.105,.108,'triangle',58);return}
+ if(id==='knock'){for(const t of [0,.16,.29]){tone(151,t,.105,.108,'triangle',58);tone(113,t+.089,.19,.027,'sine',66)}return}
+ if(id==='bell'){
+  noise(1669,.055,.086);
+  for(const [t,hz] of [[.031,831],[.334,659]]){
+   tone(hz,t,1.12,.071);tone(hz*2.7,t,.316,.017);tone(hz*.996,t+.059,1.21,.021);
+  }return;
+ }
+ if(id==='buzzer'){for(let i=0;i<17;i++)tone(448,.027*i,.064,.033,'triangle',378);return}
+ if(id==='neighbor'){
+  if(on===0)for(let i=0;i<3;i++)tone(935+i%2*186,.82+i*.83,.053,.011,'triangle',574);
+  if(on===1)for(let i=0;i<5;i++)tone(1765+i*79,.805+i*.047,.13,.012,'sine',1352);
+  if(on===2)for(let i=0;i<4;i++)tone(123,.755+i*.391,.22,.031-i*.004,'sine',56);
+  if(on===3)[330,392,440,494,392].forEach((f,i)=>tone(f,.74+i*.305,.51,.012,'triangle'));
+  return;
+ }
+ if(id==='post'){noise(2800,.105,.56,false,'bandpass');tone(582,.024,.31,.043,'triangle',418);return}
+ if(id==='cellar'){for(let t of [0,.09,.26])tone(678,t,.246,.04,'triangle',317);return}
+ if(id==='street'){noise(710,.085,2.4);tone(101,0,2.16,.11,'triangle',55);tone(211,0,1.9,.021,'sine',116);return}
  if(id==='doorway'){tone(108,0,.26,.09,'triangle',55);noise(802,.06,.33);return}
  if(id==='tulle'){noise(1130,.042,.38,false,'bandpass');return}
  if(!on){noise(1744,.076,.073);return}

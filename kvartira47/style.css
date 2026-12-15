@@ -127,6 +127,15 @@ select{max-width:116px;color:var(--gold);padding:4px 0;background:#2c1e14;border
 #sheet p.mapHelp{font-size:14px;text-align:center;margin:8px 0;color:#e3c39c}
 #where{margin:8px auto 0}
 #photos{text-align:center}
+#levels .option span,#leaveFlat span,#onFloor{color:var(--gold)}
+#levels .option{min-height:44px}
+#photos.board #caption{min-height:1.75em;margin:10px 0}
+@media(max-width:410px){
+ .location{max-width:calc(88vw - 143px);font-size:13px;padding:0 10px;gap:6px;line-height:1.25}
+ .location svg{flex-shrink:0}
+ #levels .option span{font-size:14px}
+}
+#photos.board #photo{width:min(94%,39vh);border:0;box-shadow:none;transform:none}
 #photo{border:10px solid #fff3d7;box-shadow:0 3px 15px #11080585;transform:rotate(-1.5deg);width:min(97%,35vh);height:auto;cursor:pointer}
 #photos div{display:flex;align-items:center;justify-content:space-between}
 #photos button{color:var(--gold);padding:10px 6px}

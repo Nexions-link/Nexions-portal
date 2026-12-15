@@ -1,9 +1,9 @@
-import {makeWorld} from './world.js?v=9';
+import {makeWorld} from './world.js?v=10';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet} from './sound.js?v=9';
+import {audioOn,begin,step,effect,quiet} from './sound.js?v=10';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
-import {stairSpawn,stairGround,floorNumber,hallTargets,EYE,H,FRONT} from './stair-route.js?v=9';
+import {stairSpawn,stairGround,floorSpawn,location as stairName,doorPlan,stairAim,EYE} from './stair-route.js?v=10';
 const playerRadius=.173;
 const $=s=>document.querySelector(s), id=s=>document.getElementById(s);
 const touch=matchMedia('(pointer:coarse),(hover:none),(max-width:560px)').matches;
@@ -73,6 +73,7 @@ button.onclick=async()=>{
  id('resident').textContent='Квартира 47';
  id('toast').classList.remove('show');
  view.focus({preventScroll:true});begin();
+ world.prepareStair().catch(()=>{}); // Retry at the door if preloading failed.
  last=performance.now();prevDraw=0;requestAnimationFrame(frame);
  tip(touch?'Идите джойстиком, смотрите по сторонам свайпом. Нажмите на название комнаты, чтобы открыть план.':'WASD — идти · Зажмите мышь для обзора · E — действие · M — план',6300);
  setTimeout(()=>{if(active)id('front').hidden=true},570);
@@ -93,25 +94,30 @@ const memories=[
  ['ginger','Рыжик нашёл на даче самое тёплое место. За всё лето никто так и не смог его оттуда сдвинуть.'],
  ['river','Ленинград, июль 1990-го. На таком же «Метеоре» мы в первый раз поехали в Петергоф.']
 ];
-let pageIndex=0;
+const notices=[
+ ['entry/notice','Из ЖЭС № 17'],
+ ['entry/video','За аркой открылся видеопрокат.'],
+ ['entry/cat','Барсика часто видели на подоконнике между этажами.'],
+ ['entry/repair','Мастер по ремонту телевизоров']
+];
+let pageIndex=0,pages=memories;
 function showPhoto(){
- const [pic,story]=memories[pageIndex];
+ const [pic,story]=pages[pageIndex];
  id('photo').src='./assets/'+pic+'.webp';id('photo').alt=story;id('caption').textContent=story;
- id('pageNumber').textContent=(pageIndex+1)+' / '+memories.length;
+ id('pageNumber').textContent=(pageIndex+1)+' / '+pages.length;
 }
-function flip(direction){pageIndex=(pageIndex+direction+memories.length)%memories.length;showPhoto()}
+function flip(direction){pageIndex=(pageIndex+direction+pages.length)%pages.length;showPhoto()}
 id('previous').onclick=()=>flip(-1);id('next').onclick=()=>flip(1);id('photo').onclick=()=>flip(1);
 let backToMenu=false;
 function openDialog(kind,back=false){
- if(kind==='overview'&&player.stair){
-  toast('Квартира №47 находится на втором этаже. Чтобы вернуться, подойдите к её двери.');
-  return;
- }
+ if(kind==='overview'&&player.stair)kind='levels';
  if(started&&!active)return;
  dialog=kind;paused=true;backToMenu=back;release();if(active)audioOn(false);
- id('modalTitle').textContent=({pauseMenu:'Пауза',overview:'План квартиры',explain:'Управление',photos:'Семейный альбом'})[kind];
- for(const item of ['pauseMenu','overview','explain','photos'])id(item).hidden=item!==kind;
- id('ok').textContent=kind==='photos'?'Закрыть альбом':back?'Назад':active?'Продолжить':'Понятно';
+ id('showPlan').textContent=player.stair?'Этажи парадной':'План квартиры';
+ id('modalTitle').textContent=({pauseMenu:'Пауза',overview:'План квартиры',levels:'Этажи парадной',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
+ for(const item of ['pauseMenu','overview','explain','photos','levels'])id(item).hidden=item!==kind;
+ if(kind==='levels')id('onFloor').textContent=stairName(player);
+ id('ok').textContent=kind==='photos'?(pages===notices?'Закрыть':'Закрыть альбом'):back?'Назад':active?'Продолжить':'Понятно';
  id('sheet').hidden=false;id('ok').focus({preventScroll:true});
  if(kind==='overview'){
   for(const g of document.querySelectorAll('[data-room]'))g.classList.toggle('current',g.dataset.room===current);
@@ -150,7 +156,7 @@ for(const g of document.querySelectorAll('[data-room]')){
  g.onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();visit(g.dataset.room)}};
 }
 function updateRoom(){
- const r=player.stair?'Парадная · '+(player.z>=FRONT?floorNumber(player.ground)+' этаж':Math.min(4,Math.floor((player.ground-.001)/H)+1)+'–'+Math.min(5,Math.floor((player.ground-.001)/H)+2)+' этажи'):room(player.x,player.z);
+ const r=player.stair?stairName(player):room(player.x,player.z);
  if(r!==current){current=r;id('room').textContent=r;id('roomBtn').setAttribute('aria-label',player.stair?r:'План квартиры');}
 }
 const items={
@@ -166,7 +172,8 @@ const items={
  calendar:['Рассмотреть календарь','Воскресенье, 16 августа 1998 года. До школы ещё две недели.'],
  radio:['Включить радио','Приёмник тихонько заиграл.','Выключить радио'],
  tap:['Открыть кран','Из крана бежит прохладная вода.','Закрыть кран'],
- exit:['Выйти в парадную'],returnFlat:['Войти в квартиру №47'],knock:['Постучать']
+ exit:['Выйти в парадную'],returnFlat:['Войти в квартиру №47'],knock:['Постучать в №'],bell:['Позвонить в №'],
+ post:['Проверить ящик №47'],notices:['Читать объявления'],cellar:['Проверить дверь подвала'],street:['Прислушаться к двери']
 };
 for(const k of circuits)items[k]=['Включить свет','','Выключить свет'];
 items.kitchen=['Включить свет на кухне','','Выключить свет на кухне'];
@@ -180,17 +187,18 @@ const itemOn=k=>circuits.includes(k)?circuitOn(states,k,actual):!!states[k];
 function aim(sx=0,sy=0,loose=false){
  if(!world)return null;
  if(world.held)return placementItem;
- const picked=player.stair?null:world.pickPortable(sx,sy);
+ const f=Math.tan(world.camera.fov*Math.PI/360),a=player.yaw,p=player.pitch;
+ if(player.stair)return stairAim(player,sx*f*world.camera.aspect,sy*f);
+ const picked=world.pickPortable(sx,sy);
  if(picked)return {id:'portable',prop:picked};
  let best=null,score=100;
  if(current==='Кухня'){
   const hit=world.pickFridge(sx,sy);
   if(hit)return hit;
  }
- const f=Math.tan(world.camera.fov*Math.PI/360),a=player.yaw,p=player.pitch;
- for(const t of player.stair?hallTargets:targets){
+ for(const t of targets){
   const [x,y,z]=t.p,X=x-player.x,Y=y-player.y,Z=z-player.z,d=Math.hypot(X,Y,Z);
-  if(d>t.range||(player.stair?Math.abs(y-1.22-player.ground)>.25:current!==room(x,z)))continue;
+  if(d>t.range||current!==room(x,z))continue;
   const forward=-Math.sin(a)*X-Math.cos(a)*Z;
   const depth=forward*Math.cos(p)+Y*Math.sin(p);if(depth<.05)continue;
   const u=(Math.cos(a)*X-Math.sin(a)*Z)/depth-sx*f*world.camera.aspect;
@@ -208,10 +216,41 @@ function prompt(){
  }
  if(next){
   const pair=items[next.id];
-  const value=next.id==='portable'?'Взять: '+next.prop.label.toLowerCase():next.id==='place'?'Поставить':next.id==='knock'?'Постучать в №'+next.number:itemOn(next.id)&&pair[2]?pair[2]:pair[0];
+  const value=next.id==='portable'?'Взять: '+next.prop.label.toLowerCase():next.id==='place'?'Поставить':next.number===53?'Прочитать записку':next.id==='knock'||next.id==='bell'?pair[0]+next.number:itemOn(next.id)&&pair[2]?pair[2]:pair[0];
   const b=$('#action b');if(b.textContent!==value)b.textContent=value;
  }
 
+}
+let crossing=false;
+async function crossTo(destination){
+ if(crossing||!active||paused)return;
+ if(world.held){toast('Поставьте предмет, прежде чем выходить.');return}
+ if(destination.stair&&!player.stair){
+  const source=player;
+  crossing=true;
+  const timer=setTimeout(()=>{if(player===source&&active&&!paused)toast('Загрузка парадной…',12000)},250);
+  try{await world.prepareStair()}
+  catch{if(player===source&&active)toast('Не удалось загрузить парадную. Попробуйте ещё раз.');return}
+  finally{clearTimeout(timer);crossing=false}
+  if(paused||!active||player!==source||world.held)return;
+ }
+ player=destination;
+ focus=null;action.hidden=true;id('reticle').classList.remove('active');
+ id('tip').classList.remove('show');id('toast').classList.remove('show');
+ const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
+ keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
+ dirty=true;effect('doorway');updateRoom();
+}
+id('leaveFlat').onclick=()=>{backToMenu=false;closeDialog();crossTo(stairSpawn())};
+for(let floor=5;floor>=0;--floor){
+ const btn=document.createElement('button'),info=document.createElement('span');
+ btn.className='option';btn.textContent=floor?floor+' этаж':'Вход';
+ if(floor){
+  const doors=doorPlan(floor-1);
+  info.textContent='№ '+doors[0].number+'–'+doors[3].number+(floor===2?' · ваш этаж':'');
+ }else info.textContent='Почтовые ящики';
+ btn.appendChild(info);id('landings').appendChild(btn);
+ btn.onclick=()=>{backToMenu=false;closeDialog();crossTo(floorSpawn(floor))};
 }
 function act(item=focus,sx=0,sy=0){
  if(!item||!active||paused||performance.now()<interactAt)return;
@@ -230,18 +269,23 @@ function act(item=focus,sx=0,sy=0){
   }else toast('Поставьте на свободную ровную поверхность в пределах досягаемости.',2750);
   return;
  }
- if(k==='exit'||k==='returnFlat'){
-  if(world.held){toast('Поставьте предмет, прежде чем выходить.');return;}
-  player=k==='exit'?stairSpawn():{...spawn(),pitch:-.075};
-  focus=null;action.hidden=true;id('reticle').classList.remove('active');
-  id('tip').classList.remove('show');id('toast').classList.remove('show');
-  const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
-  keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
-  dirty=true;effect('doorway');updateRoom();return;
+ if(k==='exit'||k==='returnFlat'){crossTo(k==='exit'?stairSpawn():{...spawn(),pitch:-.075});return}
+ if(k==='knock'||k==='bell'){
+  interactAt+=540;
+  if(item.number===53){toast('На двери записка «Не звоните! Спит ребёнок».');return}
+  effect(k==='bell'&&item.number%3===0?'buzzer':k);
+  const neighbor=['Тихо. Только слышно, как тикают часы.','За дверью звякнула цепочка.','В коридоре послышались шаги.','В глубине квартиры играет радио.','Никто не отвечает.'];
+  if(item.number!==47)effect('neighbor',item.number%5);
+  toast(item.number===47?'Звонок слышно даже на лестнице.':('№'+item.number+' · '+neighbor[item.number%5]),2350);return;
  }
- if(k==='knock'){effect('knock');toast('В квартире №'+item.number+' не ответили.',2100);return}
+ if(k==='post'){effect(k);toast('В ящике №47 свежая газета и квитанция за телефон.');return}
+ if(k==='cellar'){effect(k);toast('Подвал заперт. Ключ у дворника.');return}
+ if(k==='street'){effect(k);toast('Со двора доносится гул проезжающей машины.');return}
  const [label,message,switchOff]=items[k];
- if(k==='album'){pageIndex=0;showPhoto();openDialog('photos');return}
+ if(k==='album'||k==='notices'){
+  pages=k==='album'?memories:notices;id('photos').classList.toggle('board',pages===notices);
+  pageIndex=0;showPhoto();openDialog('photos');return;
+ }
  const on=switchOff?!itemOn(k):true;
  if(doors.includes(k)&&inSwing(player.x,player.z,playerRadius)){
   toast('Сделайте шаг назад, чтобы освободить место для дверцы.',2300);return;
@@ -310,7 +354,7 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(!active||e.metaKey||e.ctrlKey||e.altKey)return;
- if(dialog){if(dialog==='photos'&&e.code.startsWith('Arrow'))flip(e.code==='ArrowLeft'?-1:1);if(e.code==='KeyM'&&dialog==='overview')closeDialog();return}
+ if(dialog){if(dialog==='photos'&&e.code.startsWith('Arrow'))flip(e.code==='ArrowLeft'?-1:1);if(e.code==='KeyM'&&(dialog==='overview'||dialog==='levels'))closeDialog();return}
  if(e.code==='KeyM'){openDialog('overview');return}
  if(e.code==='KeyE'&&!e.repeat){act();return}
  if(e.code==='KeyP'&&!e.repeat){openDialog('pauseMenu');return}

@@ -1,4 +1,4 @@
-import {makeStairwell} from './stairwell.js?v=9';
+import {makeStairwell} from './stairwell.js?v=10';
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
 import {circuits,circuitOn,localTime} from './time.js?v=6';
@@ -174,8 +174,8 @@ const fragmentShader=`
   gl_FragColor=vec4(col,opacity);
  }`;
 const special={yard:3,lace:4,tulle:4,drape:5,glow:6,tv:7,glass:8,shade:9,mirrorH:10,mirrorB:10,sinkGlaze:12,rocker:13,clock:2};
-async function binary(){
- const r=await fetch('./assets/flat.bin?v=8');
+async function binary(url='./assets/flat.bin?v=8'){
+ const r=await fetch(url);
  if(!r.ok)throw Error('geometry');
  const data=await r.arrayBuffer();
  if(new Uint8Array(data)[0]!==31)return data;
@@ -448,7 +448,10 @@ export async function makeWorld(canvas,progress){
  tap.position.set(.265,.882,3.801);scene.add(tap);tap.visible=false;
  const bubbles=Array.from({length:6},()=>glow(.56,1.16,1.12,.13,0));
  const frustum=new T.Frustum(),refCam=new T.PerspectiveCamera(),inv=new T.Matrix4(),d=new T.Vector3();
- let stairwell;
+ let stairwell,preparing;
+ function prepareStair(){
+  return preparing??=makeStairwell(loader,textures,binary).then(s=>stairwell=s).catch(e=>{preparing=null;throw e});
+ }
  let ratio=1,quality='auto',speed=1,slow=0,lastDraw=0;
  function setResolution(){
   renderer.setPixelRatio(ratio*speed);renderer.setSize(innerWidth,innerHeight,false);renderer.getDrawingBufferSize(size);
@@ -507,9 +510,8 @@ export async function makeWorld(canvas,progress){
   camera.position.set(player.x,player.y,player.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
   if(player.stair){
-   stairwell??=makeStairwell();
    setYardSeason(actual.season);
-   stairwell.update(actual,yardUniform.value);
+   stairwell.update(actual,yardUniform.value,player.ground,t);
    renderer.setClearColor(0x282820);
    renderer.render(stairwell.scene,camera);
    return;
@@ -552,7 +554,7 @@ export async function makeWorld(canvas,progress){
   renderer.render(scene,camera);
  }
  resize();progress(1);
- return {draw,resize,blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
+ return {draw,resize,prepareStair,blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
   propBlocks:(x,z,r)=>moveItems.some(item=>item!==held&&item.p.y<.08&&Math.hypot(x-item.p.x,z-item.p.z)<item.r+r),
   get held(){return held},ratio:()=>ratio};
 }
