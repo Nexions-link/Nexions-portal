@@ -57,6 +57,7 @@ export function effect(id,on=true){
   tone(on?146:104,on?0:.38,.148,.086,'sine',on?79:47);
   return;
  }
+ if(id==='tulle'){noise(1130,.042,.38,false,'bandpass');return}
  if(!on){noise(1744,.076,.073);return}
  noise(1777,.043,.095);
  switch(id){
