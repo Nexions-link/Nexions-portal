@@ -1,4 +1,6 @@
 import * as T from './vendor/three.js';
+import {makeWeatherFeed,weatherLook} from './weather46.js?v=23b';
+import {weatherGLSL} from './weather46-glsl.js?v=23';
 
 const vertexShader=`
  attribute vec2 lm;
@@ -28,6 +30,7 @@ const fragmentShader=`
  float rectangle(vec2 p,vec2 b,float edge){
   return 1.-smoothstep(-edge,edge,max(abs(p.x)-b.x,abs(p.y)-b.y));
  }
+ ${weatherGLSL}
  void main(){
   if(clipPass>.5 && point.x<mirrorPlane+.003)discard;
   vec3 n=normalize(normalV);
@@ -36,7 +39,7 @@ const fragmentShader=`
   vec3 albedo=finishColor.rgb;
   if(mode==3){
    vec3 viewCol=texture2D(diffuseMap,coord).rgb;
-   gl_FragColor=vec4(min(vec3(1.),viewCol*1.14+.025),1.);return;
+   gl_FragColor=vec4(outside46(viewCol,coord,point),1.);return;
   }
   if(mode==4&&power>.1){gl_FragColor=vec4(albedo,1.);return;}
   if(mode==7){
@@ -48,7 +51,8 @@ const fragmentShader=`
   if(baked.x>0.)sky=vec4(texture2D(dayMap,baked).rgb,texture2D(lampMap,baked).r);
   sky=pow(sky*2.25664,vec4(2.10526));
   vec3 white=room==2?vec3(1.09,.98,.806):room==3?vec3(1.07,1.018,.909):vec3(1.015,1.,.992);
-  vec3 light=sky.rgb+power*sky.w*white;
+  float windowLight=mix(.16,1.,climate.x)*(1.-.33*meteo.x-.15*meteo.y);
+  vec3 light=sky.rgb*windowLight+power*sky.w*white;
   // Closed wardrobe doors have a shaded back face. Once it swings into the
   // room, let indirect light follow the panel instead of keeping that shadow.
   if(motion>.001){
@@ -84,7 +88,7 @@ const fragmentShader=`
    float blur=.12+.4*(1.-gloss);
    float win=rectangle(uv,vec2(.79,.735),blur);
    win*=.47+.53*smoothstep(.02,blur,abs(uv.x));
-   shine+=vec3(.66,.8,1.)*win*(.68+edge*.54)*step(.02,reflected.x);
+   shine+=vec3(.66,.8,1.)*win*(.68+edge*.54)*step(.02,reflected.x)*windowLight;
   }
   if(mode==10)shine+=vec3(.29,.33,.365)*pow(max(0.,1.-abs(reflected.z-.312)),3.);
   if(mode==6){
@@ -168,6 +172,11 @@ export async function makeNeighbor(payload){
  const screenSize=new T.Vector2(),mirrorTarget=new T.WebGLRenderTarget(384,384),refCam=new T.PerspectiveCamera();
  const reflectedFrustum=new T.Frustum(),projectionView=new T.Matrix4();
  const mirrorNormal=new T.Vector3(1,0,0),look=new T.Vector3(),clipPass={value:0};
+ const meteo={value:new T.Vector4(.45,0,0,0)},climate={value:new T.Vector4(.8,0,0,0)},weatherTime={value:0};
+ let storage;
+ try{storage=window.localStorage}catch{}
+ let weatherAck=null,weatherChanged=false,weatherPollAt=0;
+ const feed=makeWeatherFeed({storage,onChange:()=>{weatherChanged=true;weatherAck?.()}});
  const power=bulbs.map(()=>({value:1}));
  const state={light0:true,light1:true,light2:true,light3:true,light4:true};
  const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11};
@@ -190,7 +199,7 @@ export async function makeNeighbor(payload){
   const key=name+area+(moves[part]?part:'');
   if(!materials.has(key)){
    const transparent=name==='glass'||name==='voile';
-   const uniforms={motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
+   const uniforms={meteo,climate,weatherTime,motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
     diffuseMap:{value:maps.get(name)||maps.get('boards')},room:{value:area},power:power[area],
     reflection:{value:name==='mirror'?mirrorTarget.texture:null},screenSize:{value:screenSize},clipPass,mirrorPlane,
     bulb:{value:new T.Vector3(...bulbs[area])}};
@@ -281,6 +290,8 @@ export async function makeNeighbor(payload){
   if(id==='hob')ring.visible=next;
  }
  function tick(dt,player){
+  const now=Date.now();
+  if(now>=weatherPollAt){weatherPollAt=now+1000;feed.poll()}
   let changed=false;
   for(const m of Object.values(moves)){
    const target=+state[m.id];
@@ -290,10 +301,14 @@ export async function makeNeighbor(payload){
    m.value=val;changed=true
   }
   if(changed)for(let {obj,m} of parts)transform(obj,m,m.value);
-  return changed
+  const redraw=changed||weatherChanged;weatherChanged=false;return redraw
  }
- function render(renderer,camera){
-  renderer.setClearColor(0xe4ecf8);camera.updateMatrixWorld();
+ function render(renderer,camera,t,actual,reduced){
+  const lookWeather=weatherLook(feed.state().sample,actual);
+  meteo.value.set(lookWeather.cloud,lookWeather.mist,lookWeather.rain,lookWeather.snow);
+  climate.value.set(actual.daylight,actual.twilight,lookWeather.cover,lookWeather.wind);
+  weatherTime.value=reduced?0:t%10000;
+  renderer.setClearColor(0x293342);camera.updateMatrixWorld();
   if(mirror&&camera.position.z>3.45&&camera.position.x<1.41&&camera.position.x>mirrorPlane.value+.01&&
      reflectedFrustum.setFromProjectionMatrix(projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsObject(mirror)){
    renderer.getDrawingBufferSize(screenSize);
@@ -309,12 +324,17 @@ export async function makeNeighbor(payload){
   renderer.render(scene,camera)
  }
  function dispose(){
+  weatherAck=null;feed.dispose();
   custom.replaceWith(normalMap);
   meshes.forEach(o=>o.geometry.dispose());
   materials.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());mirrorTarget.dispose();
   scene.clear()
  }
- return {entry:{neighbor:true,...config.entry},render,tick,pick,act,at,jump,free,dispose,installMap(visit){
+ return {entry:{neighbor:true,...config.entry},render,tick,pick,act,at,jump,free,dispose,
+  weather(){return feed.state()},
+  startWeather(update){weatherAck=update;feed.start()},
+  precipitating(p){const a=at(p.x,p.z);return (a==='Спальня'||a==='Кухня'||a==='Лоджия')&&meteo.value.z+meteo.value.w>.008},
+  installMap(visit){
   normalMap.replaceWith(custom);
   for(const g of custom.querySelectorAll('[data-room]')){
    g.onclick=()=>visit(g.dataset.room);

@@ -1,6 +1,7 @@
+import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=22';
-import {pad} from './door.js?v=21';
+import {makeWorld} from './world.js?v=23';
+import {pad} from './door.js?v=23b';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
 import {audioOn,begin,step,effect,quiet,connectTelevisionSound} from './sound.js?v=18';
@@ -78,7 +79,7 @@ const entryLabel=()=>direct46()?'К двери №46':'Войти в кварт�
 $('#enter span').textContent=entryLabel();
 const keypad=pad(id('lock'),scene=>{
  if(dialog!=='lock'||!active||!player.stair){scene.dispose();return}
- neighbor=scene;world.setNeighbor(scene);scene.installMap(visit);
+ neighbor=scene;world.setNeighbor(scene);scene.installMap(visit);scene.startWeather(updateWeatherNote);
  id('resident').textContent='Квартира 46';
  closeDialog();crossTo(scene.entry);
  tip('Нажмите на название комнаты, чтобы открыть план квартиры №46.',4400)
@@ -89,6 +90,22 @@ function forgetNeighbor(){
  id('resident').textContent='Квартира 47';
 }
 let actual=localTime(),wallSecond=-1;
+const weatherTimeLabel=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});
+function updateWeatherNote(){
+ const box=id('weather46');box.hidden=!player.neighbor;
+ if(box.hidden||!neighbor)return;
+ const {sample,source}=neighbor.weather();
+ const summary=id('weather46status');
+ if(!sample){
+  summary.textContent=source==='unavailable'?'Погода Петербурга недоступна · сезонный вид':'Погода Петербурга обновляется…';
+ }else{
+  const {label}=weatherLook(sample,actual);
+  const c=sample.temperature_2m;
+  const degrees=Number.isFinite(c)?', '+(c>0?'+':'')+Math.round(c)+' °C':'';
+  summary.textContent='Санкт-Петербург: '+label+degrees+' · '+(source==='cache'?'последние данные на ':'данные на ')+weatherTimeLabel.format(sample.time*1000);
+ }
+ dirty=true
+}
 function syncTime(){
  const second=Math.floor(Date.now()/1000);
  if(second!==wallSecond){wallSecond=second;actual=localTime(new Date(second*1000));dirty=true}
@@ -198,6 +215,7 @@ function openDialog(kind,back=false){
  id('showPlan').textContent=player.stair?'Этажи парадной':'План квартиры';
  id('modalTitle').textContent=({lock:'Квартира №46',pauseMenu:'Пауза',overview:player.neighbor?'План квартиры №46':'План квартиры',levels:'Этажи парадной',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
  for(const item of ['pauseMenu','overview','explain','photos','levels','lock'])id(item).hidden=item!==kind;
+ if(kind==='pauseMenu')updateWeatherNote();
  if(kind==='levels')id('onFloor').textContent=stairName(player);
  id('ok').textContent=kind==='lock'?'Отмена':kind==='photos'?(pages===notices?'Закрыть':'Закрыть альбом'):back?'Назад':active?'Продолжить':'Понятно';
  id('sheet').hidden=false;id('ok').focus({preventScroll:true});
@@ -535,7 +553,7 @@ function frame(now){
  if(advanceTulle(states,dt,reduced))dirty=true;
  const maxRate=id('quality').value==='low'?30:60;
  syncTv();
- const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle;
+ const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced.matches&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
  if((dirty||animated||(!player.neighbor&&!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
   world.draw(player,clock,states,dirty&&!wallTick,actual,wallSecond);prompt();prevDraw=now;dirty=false;
  }

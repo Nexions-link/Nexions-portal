@@ -469,7 +469,7 @@ export async function makeWorld(canvas,progress){
  function setResolution(){
   renderer.setPixelRatio(ratio*speed);renderer.setSize(innerWidth,innerHeight,false);renderer.getDrawingBufferSize(size);
  }
- const touch=matchMedia('(pointer:coarse)').matches;
+ const touch=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)');
  function resize(q=quality){
   quality=q;
   const w=innerWidth,h=innerHeight;
@@ -523,7 +523,7 @@ export async function makeWorld(canvas,progress){
   lastDraw=t;
   camera.position.set(player.x,player.y,player.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
-  if(player.neighbor){neighbor.render(renderer,camera);return}
+  if(player.neighbor){neighbor.render(renderer,camera,t,actual,reduced.matches);return}
   if(player.stair){
    setYardSeason(actual.season);
    stairwell.update(actual,yardUniform.value,player.ground,t);

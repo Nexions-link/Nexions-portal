@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и пройдитесь по парадной пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=21">
+  <link rel="stylesheet" href="./style.css?v=23">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -107,6 +107,7 @@
    </div>
    <div id="pauseMenu" hidden>
     <p id="resident"></p>
+    <p id="weather46" hidden><span id="weather46status"></span> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
     <button id="showPlan" class="option">План квартиры</button>
     <button id="showHelp" class="option">Управление</button>
     <div class="option"><label for="sense">Чувствительность</label><input type="range" min="0.35" max="2.1" step="0.05" id="sense" value="1"></div>
@@ -121,6 +122,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=22"></script>
+<script type="module" src="./game.js?v=23b"></script>
 </body>
 </html>
