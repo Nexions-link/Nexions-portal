@@ -1,11 +1,11 @@
 // Neither the entered code nor the decrypted scene is persisted in browser storage.
-const read=async(name,signal)=>{
- const r=await fetch('./assets/46/'+name+'.bin?v=24',{signal});
+const read=async(name,signal,number)=>{
+ const r=await fetch('./assets/'+number+'/'+name+'.bin?v='+(number===41?25:24),{signal});
  if(!r.ok)throw Error('download');
  return new Uint8Array(await r.arrayBuffer())
 };
-export async function unlock(digits,signal,onLoad){
- const door=await read('door',signal);
+export async function unlock(digits,signal,onLoad,number=46){
+ const door=await read('door',signal,number);
  if(door.length!==45)throw Error('damaged');
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(digits),'PBKDF2',false,['deriveKey']);
  const key=await crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt:door.slice(0,16)},k,{name:'AES-GCM',length:256},false,['decrypt']);
@@ -15,11 +15,11 @@ export async function unlock(digits,signal,onLoad){
  catch(e){if(e.name==='OperationError')return null;throw e}
  if(signal.aborted)return null;
  onLoad();
- const pieces=await Promise.all(Array.from({length},(_,i)=>read(i,signal)));
+ const pieces=await Promise.all(Array.from({length},(_,i)=>read(i,signal,number)));
  return open(new Uint8Array(await new Blob(pieces).arrayBuffer()))
 }
 
-export function pad(panel,enter){
+export function pad(panel,enter,selected=()=>46){
  const message=panel.querySelector('[role=status]'),keys=panel.querySelector('.numbers');
  const dots=panel.querySelectorAll('i'),hint='Введите код доступа';
  let code='',pending;
@@ -43,10 +43,10 @@ export function pad(panel,enter){
   const {signal}=pending;
   const digits=code;code='';paint('Проверяем код…');
   try{
-   const payload=await unlock(digits,signal,()=>paint('Открываем квартиру…'));
+   const payload=await unlock(digits,signal,()=>paint('Открываем квартиру…'),selected());
    if(signal.aborted)return;
    if(!payload){pending=null;paint('Код не подошёл. Попробуйте ещё раз.');return}
-   const {makeNeighbor}=await import('./neighbor.js?v=24');
+   const {makeNeighbor}=await import('./neighbor.js?v=25');
    if(signal.aborted)return;
    const scene=await makeNeighbor(payload);
    if(signal.aborted){scene.dispose();return}

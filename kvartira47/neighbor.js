@@ -24,7 +24,8 @@ const fragmentShader=`
  uniform sampler2D diffuseMap,dayMap,lampMap,reflection;
  uniform vec2 screenSize;
  uniform int mode,room;
- uniform float power,clipPass,mirrorPlane,motion;
+ uniform float power,clipPass,motion;
+ uniform vec4 cutPlane;
  uniform vec3 bulb;
  uniform vec4 applianceTime;
  float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -48,11 +49,17 @@ const fragmentShader=`
   return ink;
  }
  void main(){
-  if(clipPass>.5 && point.x<mirrorPlane+.003)discard;
+  if(clipPass>.5 && dot(cutPlane.xyz,point)<cutPlane.w+.003)discard;
   vec3 n=normalize(normalV);
   if(!gl_FrontFacing)n=-n;
   vec3 eye=normalize(cameraPosition-point);
   vec3 albedo=finishColor.rgb;
+  if(mode==15){
+   vec3 city=texture2D(diffuseMap,coord).rgb;
+   vec3 street=outside46(city,coord,point);
+   float glow=smoothstep(.72,.93,max(city.r,city.b))*(1.-smoothstep(.59,.62,coord.y));
+   gl_FragColor=vec4(mix(street,city,glow*(1.-climate.x)*.83),1.);return;
+  }
   if(mode==3){
    vec3 viewCol=texture2D(diffuseMap,coord).rgb;
    gl_FragColor=vec4(outside46(viewCol,coord,point),1.);return;
@@ -68,10 +75,10 @@ const fragmentShader=`
    gl_FragColor=vec4(vec3(.029,.031,.034)+min(1.,sig)*(mode==12?vec3(.87,.133,.071):vec3(.14,.55,.98)),1.);return;
   }
   if(mode==4&&power>.1){gl_FragColor=vec4(albedo,1.);return;}
-  if(mode==7){
+  if(mode==7||mode==14){
    vec2 uv=gl_FragCoord.xy/screenSize;
    vec3 mirror=texture2D(reflection,vec2(1.-uv.x,uv.y)).rgb;
-   gl_FragColor=vec4(mirror*vec3(.923,.964,.951)+.025,1.);return;
+   gl_FragColor=vec4(mode==14?mirror*.115+.039:mirror*vec3(.923,.964,.951)+.025,1.);return;
   }
   vec4 sky=irradiance;
   if(baked.x>0.)sky=vec4(texture2D(dayMap,baked).rgb,texture2D(lampMap,baked).r);
@@ -167,7 +174,7 @@ async function loadFiles(payload){
  }catch(e){maps.forEach(t=>t.dispose());throw e}
 }
 
-const bulbs=[[.72,2.52,1.87],[3.92,2.51,1.56],[3.93,2.49,4.26],[.16,2.51,4.68],[6.85,2.23,2.85]];
+const defaultBulbs=[[.72,2.52,1.87],[3.92,2.51,1.56],[3.93,2.49,4.26],[.16,2.51,4.68],[6.85,2.23,2.85]];
 function transform(obj,m,v){
  obj.material.uniforms.motion.value=v;
  obj.rotation.set((m.tilt||0)*v,m.turn*v,0);
@@ -182,8 +189,8 @@ function nearDoor(x,z,m,v,r){
  const t=T.MathUtils.clamp(((x-a)*u+(z-b)*w)/(u*u+w*w),0,1);
  return (x-a-u*t)**2+(z-b-w*t)**2<(r+.027)**2
 }
-export function canWalk(blocks,doors,x,z,r){
-  if(x<=-1||x>=7.54||z<=0||z>=5.64)return false;
+export function canWalk(blocks,doors,x,z,r,[left,top,right,bottom]=[-1,0,7.54,5.64]){
+  if(x<=left||x>=right||z<=top||z>=bottom)return false;
   for(const b of blocks){
    const dx=x-T.MathUtils.clamp(x,b[0],b[2]),dz=z-T.MathUtils.clamp(z,b[1],b[3]);
    if(dx*dx+dz*dz<r*r)return false
@@ -193,9 +200,11 @@ export function canWalk(blocks,doors,x,z,r){
 export async function makeNeighbor(payload){
  const {config,buffer,maps}=await loadFiles(payload);
  const {meta,blocks,moves,labels,targets,plan}=config;
- const mirrorPlane={value:config.bathFit?.mirrorX??-.91};
+ const bulbs=config.lights||defaultBulbs;
+ const cutPlane={value:new T.Vector4()},mirrors=[];
+ const planeX=config.bathFit?.mirrorX??-.91;
  const scene=new T.Scene(),materials=new Map(),parts=[],meshes=[],actions=[];
- const screenSize=new T.Vector2(),mirrorTarget=new T.WebGLRenderTarget(384,384),refCam=new T.PerspectiveCamera();
+ const screenSize=new T.Vector2(),refCam=new T.PerspectiveCamera();
  const reflectedFrustum=new T.Frustum(),projectionView=new T.Matrix4();
  const mirrorNormal=new T.Vector3(1,0,0),look=new T.Vector3(),clipPass={value:0};
  const meteo={value:new T.Vector4(.45,0,0,0)},climate={value:new T.Vector4(.8,0,0,0)},weatherTime={value:0},applianceTime={value:new T.Vector4()};
@@ -205,8 +214,8 @@ export async function makeNeighbor(payload){
  const feed=makeWeatherFeed({storage,onChange:()=>{weatherChanged=true;weatherAck?.()}});
  const power=bulbs.map(()=>({value:1}));
  const state={light0:true,light1:true,light2:true,light3:true,light4:true};
- const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11,digits:12,digitsCool:13};
- let offset=0,mirror,ring;
+ const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11,digits:12,digitsCool:13,reflectTV:14,city:15};
+ let offset=0,ring;
  function take(Type,n){
   const view=new Type(buffer,offset,n);
   offset=(offset+view.byteLength+3)&~3;
@@ -227,14 +236,19 @@ export async function makeNeighbor(payload){
    const transparent=name==='glass'||name==='voile';
    const uniforms={meteo,climate,weatherTime,applianceTime,motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
     diffuseMap:{value:maps.get(name)||maps.get('boards')},room:{value:area},power:power[area],
-    reflection:{value:name==='mirror'?mirrorTarget.texture:null},screenSize:{value:screenSize},clipPass,mirrorPlane,
+    reflection:{value:null},screenSize:{value:screenSize},clipPass,cutPlane,
     bulb:{value:new T.Vector3(...bulbs[area])}};
    const mat=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide,transparent,depthWrite:!transparent});
    mat.forceSinglePass=true;materials.set(key,mat)
   }
   const obj=new T.Mesh(g,materials.get(key));
   obj.renderOrder=name==='voile'?3:name==='glass'?2:0;
-  if(name==='mirror')mirror=obj;
+  if(name==='mirror'||name==='reflectTV'){
+   const [nx,nz,d]=config.planes?.[area]??[1,0,planeX];
+   const target=new T.WebGLRenderTarget(1,1);
+   obj.material.uniforms.reflection.value=target.texture;
+   mirrors.push({obj,nx,nz,d,target,area});
+  }
   if(part==='rings'){ring=obj;obj.visible=false}
   else if(part?.startsWith('action:'))obj.name=part.slice(7);
   else if(part){
@@ -249,7 +263,7 @@ export async function makeNeighbor(payload){
  const ray=new T.Raycaster(),tap=new T.Vector2(),aux=new T.Vector3();
  const normalMap=document.getElementById('map');
  const custom=normalMap.cloneNode(false);
- custom.setAttribute('viewBox','-1.23 -.28 9.02 6.24');
+ custom.setAttribute('viewBox',config.viewBox||'-1.23 -.28 9.02 6.24');
  const marker=normalMap.querySelector('#here').cloneNode(true);
  function svg(tag,attr,parent=custom){
   const node=document.createElementNS(custom.namespaceURI,tag);
@@ -264,8 +278,13 @@ export async function makeNeighbor(payload){
   svg('text',{x:a,y:b+.071,transform:width<1.6?'rotate(-90 '+a+' '+b+')':''},el).textContent=name
  }
  custom.appendChild(marker);
- function at(x,z){return plan[x>6.28?4:x>1.45?(z<3.13?1:2):z>4.02?3:0][0]}
- const free=(x,z,r)=>canWalk(blocks,doors,x,z,r);
+ function at(x,z){
+  if(config.bounds){
+   for(const [name,,a,b,w,h] of plan)if(x>=a&&x<a+w&&z>=b&&z<b+h)return name;
+   return plan[0][0]
+  }
+  return plan[x>6.28?4:x>1.45?(z<3.13?1:2):z>4.02?3:0][0]}
+ const free=(x,z,r)=>canWalk(blocks,doors,x,z,r,config.bounds);
  function jump(name){
   const [,dest]=plan.find(v=>v[0]===name);
   let [x,z,yaw,pitch]=dest;
@@ -290,7 +309,7 @@ export async function makeNeighbor(payload){
    if(dist>t.range||dist>limit)continue;
    if(ray.ray.distanceToPoint(aux)<t.r){limit=dist;id=t.id}
   }
-  const closets=state.closet||state.pax;
+  const closets=!config.bounds&&(state.closet||state.pax);
   if(!id&&!closets)return null;
   if(closets)ray.far=2.728;
   const first=ray.intersectObjects(meshes,false).find(h=>h.object.visible);
@@ -301,7 +320,7 @@ export async function makeNeighbor(payload){
    if(state.pax&&x<1.41&&z<.652)id='pax'
   }
   if(!id)return null;
-  const verb=id==='out'?'':id.startsWith('light')||id==='hob'?(state[id]?'Выключить ':'Включить '):
+  const verb=id==='out'?'':id==='drape'?(state[id]?'Вернуть ':'Сдвинуть '):id.startsWith('light')||id==='hob'?(state[id]?'Выключить ':'Включить '):
     id.endsWith('Drawers')||id==='cutlery'?(state[id]?'Задвинуть ':'Выдвинуть '):(state[id]?'Закрыть ':'Открыть ');
   return {id,label:verb+labels[id]}
  }
@@ -338,12 +357,25 @@ export async function makeNeighbor(payload){
   const h=Math.floor(mins/60)%24,m=mins%60;
   applianceTime.value.set(Math.floor(h/10),h%10,Math.floor(m/10),m%10);
   renderer.setClearColor(0x293342);camera.updateMatrixWorld();
-  if(mirror&&camera.position.z>3.45&&camera.position.x<1.41&&camera.position.x>mirrorPlane.value+.01&&
-     reflectedFrustum.setFromProjectionMatrix(projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsObject(mirror)){
+  reflectedFrustum.setFromProjectionMatrix(projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(const {obj:mirror,nx,nz,d,target:mirrorTarget,area} of mirrors){
+   // Skip reflections behind opaque partitions. Hall and bath mirrors
+   // remain visible from adjoining rooms through their open doors.
+   if(config.planes){
+    const {x,z}=camera.position;
+    if(area===1&&z<3.29)continue;
+    if(area===3&&(x>3.1||(z>1.91&&!moves.wc.value)))continue;
+    if(area===0&&(z<1.91&&!moves.wc.value||z>3.29&&!moves.sleep.value||x>3.09&&!moves.kitchen.value))continue;
+   }
+   mirrorNormal.set(nx,0,nz);
+   const distance=camera.position.dot(mirrorNormal)-d;
+   if(distance<.01||!reflectedFrustum.intersectsObject(mirror))continue;
+   if(config.planes ? distance>5.9 : camera.position.z<=3.45||camera.position.x>=1.41)continue;
+   cutPlane.value.set(nx,0,nz,d);
    renderer.getDrawingBufferSize(screenSize);
-   const ratio=Math.min(1,768/Math.max(screenSize.x,screenSize.y));
+   const ratio=Math.min(1,(config.planes&&area===1?384:768)/Math.max(screenSize.x,screenSize.y));
    mirrorTarget.setSize(Math.ceil(screenSize.x*ratio),Math.ceil(screenSize.y*ratio));
-   refCam.copy(camera);refCam.position.x=2*mirrorPlane.value-camera.position.x;
+   refCam.copy(camera);refCam.position.addScaledVector(mirrorNormal,-2*distance);
    refCam.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(mirrorNormal);
    camera.getWorldDirection(look).reflect(mirrorNormal);refCam.lookAt(look.add(refCam.position));
    clipPass.value=1;mirror.visible=false;renderer.setRenderTarget(mirrorTarget);
@@ -356,7 +388,7 @@ export async function makeNeighbor(payload){
   weatherAck=null;feed.dispose();
   custom.replaceWith(normalMap);
   meshes.forEach(o=>o.geometry.dispose());
-  materials.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());mirrorTarget.dispose();
+  materials.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());mirrors.forEach(m=>m.target.dispose());
   scene.clear()
  }
  return {entry:{neighbor:true,...config.entry},render,tick,pick,act,at,jump,free,dispose,
