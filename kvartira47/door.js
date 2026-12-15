@@ -46,7 +46,7 @@ export function pad(panel,enter,selected=()=>46){
    const payload=await unlock(digits,signal,()=>paint('Открываем квартиру…'),selected());
    if(signal.aborted)return;
    if(!payload){pending=null;paint('Код не подошёл. Попробуйте ещё раз.');return}
-   const {makeNeighbor}=await import('./neighbor.js?v=25');
+   const {makeNeighbor}=await import('./neighbor.js?v=25b');
    if(signal.aborted)return;
    const scene=await makeNeighbor(payload);
    if(signal.aborted){scene.dispose();return}

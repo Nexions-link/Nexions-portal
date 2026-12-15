@@ -176,7 +176,9 @@ async function loadFiles(payload){
 
 const defaultBulbs=[[.72,2.52,1.87],[3.92,2.51,1.56],[3.93,2.49,4.26],[.16,2.51,4.68],[6.85,2.23,2.85]];
 function transform(obj,m,v){
- obj.material.uniforms.motion.value=v;
+ // A panel in a recessed frame has occluded corner samples even
+ // when closed. Keep diffuse illumination across both faces.
+ obj.material.uniforms.motion.value=m.panelLight?1:v;
  obj.rotation.set((m.tilt||0)*v,m.turn*v,0);
  obj.position.fromArray(m.pivot).multiplyScalar(-1).applyQuaternion(obj.quaternion);
  obj.position.x+=m.pivot[0]+m.delta[0]*v;
@@ -253,6 +255,7 @@ export async function makeNeighbor(payload){
   else if(part?.startsWith('action:'))obj.name=part.slice(7);
   else if(part){
    const m=moves[part];obj.name=m.id;
+   if(config.planes&&m.edge)m.panelLight=true;
    state[m.id]=m.initial;m.value=+m.initial;
    parts.push({obj,m});transform(obj,m,m.value)
   }
