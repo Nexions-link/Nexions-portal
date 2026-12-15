@@ -26,11 +26,27 @@ const fragmentShader=`
  uniform int mode,room;
  uniform float power,clipPass,mirrorPlane,motion;
  uniform vec3 bulb;
+ uniform vec4 applianceTime;
  float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
  float rectangle(vec2 p,vec2 b,float edge){
   return 1.-smoothstep(-edge,edge,max(abs(p.x)-b.x,abs(p.y)-b.y));
  }
  ${weatherGLSL}
+ float displayDigit(float d,vec2 p){
+  float bits=63.;
+  if(d>.5)bits=6.;if(d>1.5)bits=91.;if(d>2.5)bits=79.;
+  if(d>3.5)bits=102.;if(d>4.5)bits=109.;if(d>5.5)bits=125.;
+  if(d>6.5)bits=7.;if(d>7.5)bits=127.;if(d>8.5)bits=111.;
+  float ink=0.;
+  if(mod(floor(bits),2.)>.5)ink+=rectangle(p-vec2(0.,.34),vec2(.17,.032),.017);
+  if(mod(floor(bits/2.),2.)>.5)ink+=rectangle(p-vec2(.18,.17),vec2(.038,.148),.017);
+  if(mod(floor(bits/4.),2.)>.5)ink+=rectangle(p-vec2(.18,-.17),vec2(.038,.148),.017);
+  if(mod(floor(bits/8.),2.)>.5)ink+=rectangle(p+vec2(0.,.34),vec2(.17,.032),.017);
+  if(mod(floor(bits/16.),2.)>.5)ink+=rectangle(p-vec2(-.18,-.17),vec2(.038,.148),.017);
+  if(mod(floor(bits/32.),2.)>.5)ink+=rectangle(p-vec2(-.18,.17),vec2(.038,.148),.017);
+  if(mod(floor(bits/64.),2.)>.5)ink+=rectangle(p,vec2(.17,.032),.017);
+  return ink;
+ }
  void main(){
   if(clipPass>.5 && point.x<mirrorPlane+.003)discard;
   vec3 n=normalize(normalV);
@@ -40,6 +56,16 @@ const fragmentShader=`
   if(mode==3){
    vec3 viewCol=texture2D(diffuseMap,coord).rgb;
    gl_FragColor=vec4(outside46(viewCol,coord,point),1.);return;
+  }
+  if(mode==12||mode==13){
+   vec2 q=vec2(coord.x*2.7-1.35,coord.y-.5);
+   float sig=0.;
+   if(q.x<-.62)sig=displayDigit(applianceTime.x,q+vec2(.91,0.));
+   else if(q.x<-.11)sig=displayDigit(applianceTime.y,q+vec2(.395,0.));
+   else if(q.x>.62)sig=displayDigit(applianceTime.w,q-vec2(.91,0.));
+   else if(q.x>.11)sig=displayDigit(applianceTime.z,q-vec2(.395,0.));
+   else sig=1.-smoothstep(.032,.068,length(vec2(q.x,abs(q.y)-.125)));
+   gl_FragColor=vec4(vec3(.029,.031,.034)+min(1.,sig)*(mode==12?vec3(.87,.133,.071):vec3(.14,.55,.98)),1.);return;
   }
   if(mode==4&&power>.1){gl_FragColor=vec4(albedo,1.);return;}
   if(mode==7){
@@ -172,14 +198,14 @@ export async function makeNeighbor(payload){
  const screenSize=new T.Vector2(),mirrorTarget=new T.WebGLRenderTarget(384,384),refCam=new T.PerspectiveCamera();
  const reflectedFrustum=new T.Frustum(),projectionView=new T.Matrix4();
  const mirrorNormal=new T.Vector3(1,0,0),look=new T.Vector3(),clipPass={value:0};
- const meteo={value:new T.Vector4(.45,0,0,0)},climate={value:new T.Vector4(.8,0,0,0)},weatherTime={value:0};
+ const meteo={value:new T.Vector4(.45,0,0,0)},climate={value:new T.Vector4(.8,0,0,0)},weatherTime={value:0},applianceTime={value:new T.Vector4()};
  let storage;
  try{storage=window.localStorage}catch{}
  let weatherAck=null,weatherChanged=false,weatherPollAt=0;
  const feed=makeWeatherFeed({storage,onChange:()=>{weatherChanged=true;weatherAck?.()}});
  const power=bulbs.map(()=>({value:1}));
  const state={light0:true,light1:true,light2:true,light3:true,light4:true};
- const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11};
+ const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11,digits:12,digitsCool:13};
  let offset=0,mirror,ring;
  function take(Type,n){
   const view=new Type(buffer,offset,n);
@@ -199,7 +225,7 @@ export async function makeNeighbor(payload){
   const key=name+area+(moves[part]?part:'');
   if(!materials.has(key)){
    const transparent=name==='glass'||name==='voile';
-   const uniforms={meteo,climate,weatherTime,motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
+   const uniforms={meteo,climate,weatherTime,applianceTime,motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
     diffuseMap:{value:maps.get(name)||maps.get('boards')},room:{value:area},power:power[area],
     reflection:{value:name==='mirror'?mirrorTarget.texture:null},screenSize:{value:screenSize},clipPass,mirrorPlane,
     bulb:{value:new T.Vector3(...bulbs[area])}};
@@ -308,6 +334,9 @@ export async function makeNeighbor(payload){
   meteo.value.set(lookWeather.cloud,lookWeather.mist,lookWeather.rain,lookWeather.snow);
   climate.value.set(actual.daylight,actual.twilight,lookWeather.cover,lookWeather.wind);
   weatherTime.value=reduced?0:t%10000;
+  const mins=Math.floor(Math.round(actual.hands[0]*21600/Math.PI)/60);
+  const h=Math.floor(mins/60)%24,m=mins%60;
+  applianceTime.value.set(Math.floor(h/10),h%10,Math.floor(m/10),m%10);
   renderer.setClearColor(0x293342);camera.updateMatrixWorld();
   if(mirror&&camera.position.z>3.45&&camera.position.x<1.41&&camera.position.x>mirrorPlane.value+.01&&
      reflectedFrustum.setFromProjectionMatrix(projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsObject(mirror)){
