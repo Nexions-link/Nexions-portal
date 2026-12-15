@@ -124,6 +124,11 @@ const fragmentShader=`
    shine+=vec3(.66,.8,1.)*win*(.68+edge*.54)*step(.02,reflected.x)*windowLight;
   }
   if(mode==10)shine+=vec3(.29,.33,.365)*pow(max(0.,1.-abs(reflected.z-.312)),3.);
+  if(mode==16){
+   vec3 tint=mix(vec3(.82,.88,.92),vec3(.95,.972,.981),climate.x);
+   float reflectivity=.017+edge*.104+min(.055,.027*shine.b);
+   gl_FragColor=vec4(tint+min(vec3(.15),shine*.115),reflectivity);return;
+  }
   if(mode==6){
    gl_FragColor=vec4(vec3(.64,.74,.772)+shine,.09+edge*.24+.085*shine.b);return;
   }
@@ -175,7 +180,15 @@ async function loadFiles(payload){
 }
 
 const defaultBulbs=[[.72,2.52,1.87],[3.92,2.51,1.56],[3.93,2.49,4.26],[.16,2.51,4.68],[6.85,2.23,2.85]];
+export function curtainFold(m,v){
+ const eased=v*v*(3-2*v),scale=1-(1-m.gather)*eased;
+ return {scale,offset:m.pivot[2]*(1-scale)}
+}
 function transform(obj,m,v){
+ if(m.gather){
+  const {scale,offset}=curtainFold(m,v);
+  obj.scale.z=scale;obj.position.z=offset;return
+ }
  // A panel in a recessed frame has occluded corner samples even
  // when closed. Keep diffuse illumination across both faces.
  obj.material.uniforms.motion.value=m.panelLight?1:v;
@@ -216,7 +229,7 @@ export async function makeNeighbor(payload){
  const feed=makeWeatherFeed({storage,onChange:()=>{weatherChanged=true;weatherAck?.()}});
  const power=bulbs.map(()=>({value:1}));
  const state={light0:true,light1:true,light2:true,light3:true,light4:true};
- const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11,digits:12,digitsCool:13,reflectTV:14,city:15};
+ const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11,digits:12,digitsCool:13,windowClear:16,reflectTV:14,city:15};
  let offset=0,ring;
  function take(Type,n){
   const view=new Type(buffer,offset,n);
@@ -235,7 +248,7 @@ export async function makeNeighbor(payload){
   g.computeBoundingSphere();g.computeBoundingBox();
   const key=name+area+(moves[part]?part:'');
   if(!materials.has(key)){
-   const transparent=name==='glass'||name==='voile';
+   const transparent=name==='glass'||name==='voile'||name==='windowClear';
    const uniforms={meteo,climate,weatherTime,applianceTime,motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
     diffuseMap:{value:maps.get(name)||maps.get('boards')},room:{value:area},power:power[area],
     reflection:{value:null},screenSize:{value:screenSize},clipPass,cutPlane,
@@ -244,7 +257,7 @@ export async function makeNeighbor(payload){
    mat.forceSinglePass=true;materials.set(key,mat)
   }
   const obj=new T.Mesh(g,materials.get(key));
-  obj.renderOrder=name==='voile'?3:name==='glass'?2:0;
+  obj.renderOrder=name==='voile'?3:(name==='glass'||name==='windowClear')?2:0;
   if(name==='mirror'||name==='reflectTV'){
    const [nx,nz,d]=config.planes?.[area]??[1,0,planeX];
    const target=new T.WebGLRenderTarget(1,1);
@@ -323,7 +336,7 @@ export async function makeNeighbor(payload){
    if(state.pax&&x<1.41&&z<.652)id='pax'
   }
   if(!id)return null;
-  const verb=id==='out'?'':id==='drape'?(state[id]?'Вернуть ':'Сдвинуть '):id.startsWith('light')||id==='hob'?(state[id]?'Выключить ':'Включить '):
+  const verb=id.startsWith('tulle')?(state[id]?'Задвинуть ':'Раздвинуть '):id==='out'?'':id==='drape'?(state[id]?'Вернуть ':'Сдвинуть '):id.startsWith('light')||id==='hob'?(state[id]?'Выключить ':'Включить '):
     id.endsWith('Drawers')||id==='cutlery'?(state[id]?'Задвинуть ':'Выдвинуть '):(state[id]?'Закрыть ':'Открыть ');
   return {id,label:verb+labels[id]}
  }

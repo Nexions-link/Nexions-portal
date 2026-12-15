@@ -1,7 +1,7 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
 import {makeWorld} from './world.js?v=23';
-import {pad} from './door.js?v=25-cabinet1';
+import {pad} from './door.js?v=46-windows1';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
 import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=radio-room-1';
@@ -376,7 +376,7 @@ function act(item=focus,sx=0,sy=0){
  if(player.neighbor){
   if(k==='out'){crossTo(landing());return}
   const msg=neighbor.act(k,player);
-  if(msg)toast(msg,1800);else effect(k==='cool'||k==='freeze'?'fridge':k==='sleep'||k==='wc'||k==='kitchen'||k==='balcony'?'doorway':'lamp');
+  if(msg)toast(msg,1800);else effect(k.startsWith('tulle')?'tulle':k==='cool'||k==='freeze'?'fridge':k==='sleep'||k==='wc'||k==='kitchen'||k==='balcony'?'doorway':'lamp');
   dirty=true;return
  }
  if(k==='knock'&&protectedDoor(item.number)){unit=item.number;openDialog('lock');return}
@@ -555,7 +555,7 @@ function frame(now){
  const dt=clamp((now-last)*.001,0,.25);last=now;clock+=dt;
  const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
  for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
- if(player.neighbor&&neighbor.tick(reduced?1:dt,player))dirty=true;
+ if(player.neighbor&&neighbor.tick(reduced.matches?1:dt,player))dirty=true;
  if(advanceDoors(states,reduced?1:dt))dirty=true;
  if(advanceTulle(states,dt,reduced))dirty=true;
  const maxRate=id('quality').value==='low'?30:60;
