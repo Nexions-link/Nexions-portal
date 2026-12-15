@@ -142,7 +142,6 @@ const fragmentShader=`
    col=base*softLight+(ceiling*.095+edge*.024)*(.12+.68*power+.20*sunlight);
   }
   if(mode==13)col*=vec3(1.02,1.,.96);
-  if(mode==11)col=base.bgr*light*vec3(.95,1.43,.97);
   if(mode==3){
    vec3 outside=base*1.05+vec3(.285,.26,.23);
    vec3 night=outside*vec3(.129,.177,.276)+vec3(.018,.021,.036);
@@ -173,9 +172,9 @@ const fragmentShader=`
   float opacity=mode==4?pixel.a*.81:mode==8?.135+edge*.28+win*.15:1.;
   gl_FragColor=vec4(col,opacity);
  }`;
-const special={rugBlue:11,yard:3,lace:4,tulle:4,drape:5,glow:6,tv:7,glass:8,shade:9,mirrorH:10,mirrorB:10,sinkGlaze:12,rocker:13,clock:2};
+const special={yard:3,lace:4,tulle:4,drape:5,glow:6,tv:7,glass:8,shade:9,mirrorH:10,mirrorB:10,sinkGlaze:12,rocker:13,clock:2};
 async function binary(){
- const r=await fetch('./assets/flat.bin?v=7');
+ const r=await fetch('./assets/flat.bin?v=8');
  if(!r.ok)throw Error('geometry');
  const data=await r.arrayBuffer();
  if(new Uint8Array(data)[0]!==31)return data;
@@ -193,7 +192,7 @@ export async function makeWorld(canvas,progress){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.032,38);
  const skyColor=new T.Color(),size=new T.Vector2(), time={value:0}, lamp={value:0},television={value:0},clipPlane={value:new T.Vector4(0,0,0,1)};
  const roomPower={value:new T.Vector4()},bedroomPower={value:0},sunlight={value:1},twilight={value:0},hands={value:new T.Vector3()};
- const data=await (await fetch('./assets/flat.json?v=7')).json();
+ const data=await (await fetch('./assets/flat.json?v=8')).json();
  const loader=new T.TextureLoader(), textures=new Map();
  let yardSeason=localTime().season;
  let activeYardRequest;
@@ -212,7 +211,7 @@ export async function makeWorld(canvas,progress){
  const names=['light','electric',...new Set(data.meta.map(m=>m[0]).filter(k=>k&&(special[k]||0)<6).map(k=>k==='tulle'?'lace':k))];
  const files=Promise.all(names.map(async name=>{
    const t=name==='yard'?await outsideTexture(yardSeason).catch(()=>outsideTexture('summer')):
-     await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric'].includes(name)?'?v=7':name==='clock'?'?v=4':''));
+     await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric'].includes(name)?'?v=8':name==='clock'?'?v=4':''));
    if(name==='yard')yardUniform.value=t;
    if(name==='light'||name==='electric'){t.flipY=false;t.minFilter=T.LinearFilter;t.generateMipmaps=false}
    else{
@@ -252,7 +251,7 @@ export async function makeWorld(canvas,progress){
    attr('lm',take(Uint16Array,2*n),2,true);
    g.setIndex(new T.BufferAttribute(take(n>65535?Uint32Array:Uint16Array,k),1));
    const mode=special[name]??(name?1:0),transparent=mode===4||mode===8;
-   const uniforms={time,television,lamp,clipPlane,roomPower,bedroomPower,sunlight,twilight,hands,electricMap:{value:textures.get('electric')},resolution:{value:size},mode:{value:mode},diffuseMap:name==='yard'?yardUniform:{value:textures.get(name==='rugBlue'?'rug':name==='tulle'?'lace':name)||dummy},lightmap:{value:textures.get('light')},mirrorMap:{value:dummy}};
+   const uniforms={time,television,lamp,clipPlane,roomPower,bedroomPower,sunlight,twilight,hands,electricMap:{value:textures.get('electric')},resolution:{value:size},mode:{value:mode},diffuseMap:name==='yard'?yardUniform:{value:textures.get(name==='tulle'?'lace':name)||dummy},lightmap:{value:textures.get('light')},mirrorMap:{value:dummy}};
    const prop=part?.startsWith('prop:')?props.get(part.slice(5)):null;
    const refrigerated=part&&!prop;
    const defines=refrigerated?{REFRIGERATOR:1}:prop?{PORTABLE:1}:{};
