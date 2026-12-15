@@ -1,3 +1,4 @@
+import {windowGlintShader} from './window-glints.js?v=16';
 import {makeStairwell} from './stairwell.js?v=15';
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
@@ -51,6 +52,7 @@ const fragmentShader=`
  float rect(vec2 p,vec2 size,float feather){
   vec2 d=smoothstep(size-feather,size+feather,abs(p));return (1.-d.x)*(1.-d.y);
  }
+ ${windowGlintShader}
  vec3 card(vec2 uv) {
   vec2 p=uv*vec2(1.33,1.)-vec2(.665,.5);
   float mask=step(.02,fract(uv.x*16.))*step(.02,fract(uv.y*12.));
@@ -120,11 +122,7 @@ const fragmentShader=`
   vec3 V=normalize(cameraPosition-vWorld);
   float edge=pow(1.-clamp(abs(dot(N,V)),0.,1.),3.);
   vec3 refl=reflect(-V,N);
-  vec3 pw=vWorld+refl*(vWorld.z/max(.01,-refl.z));
-  float cx=pw.x<2.72?1.36:pw.x<6.27?4.62:7.68;
-  float wx=(pw.x-cx);
-  float win=rect(vec2(wx,pw.y-1.54),vec2(.82,.71),.07)*step(.02,-refl.z);
-  win*=.34+.66*smoothstep(.03,.065,abs(wx-.14));
+  float win=pigment.w>.001?windowGlint(vWorld,refl):0.;
   vec3 windowColor=vec3(1.,.844,.605)*win*(.1+.9*sunlight);
   vec3 bulbDir=vec3(5.82,1.49,.42)-vWorld;
   float falloff=max(dot(N,normalize(bulbDir)),0.)/(1.+dot(bulbDir,bulbDir)*3.);
@@ -174,7 +172,7 @@ const fragmentShader=`
   gl_FragColor=vec4(col,opacity);
  }`;
 const special={yard:3,lace:4,tulle:4,drape:5,glow:6,tv:7,glass:8,shade:9,mirrorH:10,mirrorB:10,sinkGlaze:12,rocker:13,clock:2};
-async function binary(url='./assets/flat.bin?v=8'){
+async function binary(url='./assets/flat.bin?v=16'){
  const r=await fetch(url);
  if(!r.ok)throw Error('geometry');
  const data=await r.arrayBuffer();
@@ -193,7 +191,7 @@ export async function makeWorld(canvas,progress){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.032,38);
  const skyColor=new T.Color(),size=new T.Vector2(), time={value:0}, lamp={value:0},television={value:0},clipPlane={value:new T.Vector4(0,0,0,1)};
  const roomPower={value:new T.Vector4()},bedroomPower={value:0},sunlight={value:1},twilight={value:0},hands={value:new T.Vector3()};
- const data=await (await fetch('./assets/flat.json?v=8')).json();
+ const data=await (await fetch('./assets/flat.json?v=16')).json();
  const loader=new T.TextureLoader(), textures=new Map();
  let yardSeason=localTime().season;
  let activeYardRequest;
@@ -212,7 +210,7 @@ export async function makeWorld(canvas,progress){
  const names=['light','electric',...new Set(data.meta.map(m=>m[0]).filter(k=>k&&(special[k]||0)<6).map(k=>k==='tulle'?'lace':k))];
  const files=Promise.all(names.map(async name=>{
    const t=name==='yard'?await outsideTexture(yardSeason).catch(()=>outsideTexture('summer')):
-     await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric'].includes(name)?'?v=8':name==='clock'?'?v=4':''));
+     await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric'].includes(name)?'?v=16':name==='clock'?'?v=4':''));
    if(name==='yard')yardUniform.value=t;
    if(name==='light'||name==='electric'){t.flipY=false;t.minFilter=T.LinearFilter;t.generateMipmaps=false}
    else{
