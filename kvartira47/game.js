@@ -62,11 +62,18 @@ button.onclick=async()=>{
  started=true;button.disabled=true;$('#enter span').textContent='Загрузка · '+progress+'%';
  audioOn(sound,true);
  if(!world)await preload();
+ if(world){
+  try{await world.prepareStair()}
+  catch{
+   id('error').textContent='Не удалось загрузить парадную. Проверьте соединение и попробуйте ещё раз.';
+   started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
+  }
+ }
  if(!world){
   id('error').textContent=view.getContext('webgl2')||view.getContext('webgl')?'Не удалось загрузить квартиру. Проверьте соединение и попробуйте ещё раз.':'Для игры нужен браузер с включённым WebGL.';
   started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
  }
- player=spawn();world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
+ player=floorSpawn(0);world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
  syncTime();world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
  id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
