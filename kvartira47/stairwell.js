@@ -83,7 +83,7 @@ export async function makeStairwell(loader,shared,binary){
  const scene=new T.Scene(),maps=new Map(shared);
  const files=['gravel','leather','paint','chalk','print','light','electric'];
  const load=files.map(async key=>{
-  const t=await loader.loadAsync(directory+key+'.webp?v='+(key==='print'?13:10));
+  const t=await loader.loadAsync(directory+key+'.webp?v='+(key==='print'?14:10));
   if(key==='light'||key==='electric'){
    t.flipY=false;t.minFilter=T.LinearFilter;t.generateMipmaps=false;
   }else{
@@ -93,7 +93,7 @@ export async function makeStairwell(loader,shared,binary){
   maps.set(key,t);
  });
  const [{meta},buffer]=await Promise.all([
-  fetch(directory+'flat.json?v=10').then(r=>r.json()),binary(directory+'flat.bin?v=13'),...load
+  fetch(directory+'flat.json?v=14').then(r=>r.json()),binary(directory+'flat.bin?v=14'),...load
  ]);
  let offset=0;
  function take(Type,n){
