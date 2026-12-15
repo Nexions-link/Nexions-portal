@@ -83,7 +83,7 @@ export async function makeStairwell(loader,shared,binary){
  const scene=new T.Scene(),maps=new Map(shared);
  const files=['gravel','leather','paint','chalk','print','light','electric'];
  const load=files.map(async key=>{
-  const t=await loader.loadAsync(directory+key+'.webp?v='+(key==='print'?14:10));
+  const t=await loader.loadAsync(directory+key+'.webp?v='+(key==='print'?15:10));
   if(key==='light'||key==='electric'){
    t.flipY=false;t.minFilter=T.LinearFilter;t.generateMipmaps=false;
   }else{

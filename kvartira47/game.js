@@ -1,4 +1,4 @@
-import {makeWorld} from './world.js?v=14';
+import {makeWorld} from './world.js?v=15';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
 import {audioOn,begin,step,effect,quiet} from './sound.js?v=10';
