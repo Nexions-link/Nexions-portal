@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
 import {circuits,circuitOn,localTime} from './time.js?v=6';
+import {windows,tulleKey,TULLE_INNER,TULLE_OUTER,TULLE_OPEN_EDGE} from './tulle.js?v=7';
 import {doors,angleOf,pinX,pinZ,fridgeZ,inSwing} from './fridge.js';
 
 const vertexShader=`
@@ -12,11 +13,21 @@ const vertexShader=`
  varying vec2 tex,lightCoord;
  varying vec3 vNorm,vWorld,lighting;
  varying vec4 pigment;
+ #ifdef SLIDING_TULLE
+ uniform vec3 tulleMotion;  // centre X, opening width, travel fraction.
+ #endif
  void main(){
   tex=uv;lightCoord=lm;vElectric=electric;
   lighting=incident*2.2566;
   vNorm=mat3(modelMatrix)*normal;
   vWorld=(modelMatrix*vec4(position,1.)).xyz;pigment=surface;
+  #ifdef SLIDING_TULLE
+   float offset=(vWorld.x-tulleMotion.x)/tulleMotion.y;
+   float t=clamp((abs(offset)-${TULLE_INNER})/(${TULLE_OUTER}-${TULLE_INNER}),0.,1.);
+   float gathered=mix(${TULLE_OPEN_EDGE},${TULLE_OUTER},t);
+   float ease=tulleMotion.z*tulleMotion.z*(3.-2.*tulleMotion.z);
+   vWorld.x=tulleMotion.x+sign(offset)*mix(abs(offset),gathered,ease)*tulleMotion.y;
+  #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
  }`;
 const fragmentShader=`
@@ -162,9 +173,9 @@ const fragmentShader=`
   float opacity=mode==4?pixel.a*.81:mode==8?.135+edge*.28+win*.15:1.;
   gl_FragColor=vec4(col,opacity);
  }`;
-const special={rugBlue:11,yard:3,lace:4,drape:5,glow:6,tv:7,glass:8,shade:9,mirrorH:10,mirrorB:10,sinkGlaze:12,rocker:13,clock:2};
+const special={rugBlue:11,yard:3,lace:4,tulle:4,drape:5,glow:6,tv:7,glass:8,shade:9,mirrorH:10,mirrorB:10,sinkGlaze:12,rocker:13,clock:2};
 async function binary(){
- const r=await fetch('./assets/flat.bin?v=6');
+ const r=await fetch('./assets/flat.bin?v=7');
  if(!r.ok)throw Error('geometry');
  const data=await r.arrayBuffer();
  if(new Uint8Array(data)[0]!==31)return data;
@@ -182,7 +193,7 @@ export async function makeWorld(canvas,progress){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.032,38);
  const skyColor=new T.Color(),size=new T.Vector2(), time={value:0}, lamp={value:0},television={value:0},clipPlane={value:new T.Vector4(0,0,0,1)};
  const roomPower={value:new T.Vector4()},bedroomPower={value:0},sunlight={value:1},twilight={value:0},hands={value:new T.Vector3()};
- const data=await (await fetch('./assets/flat.json?v=6')).json();
+ const data=await (await fetch('./assets/flat.json?v=7')).json();
  const loader=new T.TextureLoader(), textures=new Map();
  let yardSeason=localTime().season;
  let activeYardRequest;
@@ -198,10 +209,10 @@ export async function makeWorld(canvas,progress){
   }).catch(()=>{yardSeason=season}).finally(()=>{if(activeYardRequest===season)activeYardRequest=undefined});
  }
  let loaded=0;
- const names=['light','electric',...new Set(data.meta.map(m=>m[0]).filter(k=>k&&(special[k]||0)<6))];
+ const names=['light','electric',...new Set(data.meta.map(m=>m[0]).filter(k=>k&&(special[k]||0)<6).map(k=>k==='tulle'?'lace':k))];
  const files=Promise.all(names.map(async name=>{
    const t=name==='yard'?await outsideTexture(yardSeason).catch(()=>outsideTexture('summer')):
-     await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric'].includes(name)?'?v=6':name==='clock'?'?v=4':''));
+     await loader.loadAsync('./assets/'+name+'.webp'+(['light','electric'].includes(name)?'?v=7':name==='clock'?'?v=4':''));
    if(name==='yard')yardUniform.value=t;
    if(name==='light'||name==='electric'){t.flipY=false;t.minFilter=T.LinearFilter;t.generateMipmaps=false}
    else{
@@ -218,7 +229,7 @@ export async function makeWorld(canvas,progress){
   offset=(offset+view.byteLength+3)&~3;
   return view;
  }
- const mirrors=[],zones=Array.from({length:6},()=>[]);
+ const sliding=[],mirrors=[],zones=Array.from({length:6},()=>[]);
  const portals=[null,[3.55,3.8,5.05,4.1],null,[1.55,2.88,2.58,3.14],[1.465,3.694,1.682,4.675],[6.16,4.235,6.38,5.26]].map(p=>p&&new T.Box3(new T.Vector3(p[0],0,p[1]),new T.Vector3(p[2],2.08,p[3])));
  const dummy=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);dummy.needsUpdate=true;
  const interiorLight={value:new T.Vector2()},hinges={},fridgeParts=[],solid=[];
@@ -241,11 +252,17 @@ export async function makeWorld(canvas,progress){
    attr('lm',take(Uint16Array,2*n),2,true);
    g.setIndex(new T.BufferAttribute(take(n>65535?Uint32Array:Uint16Array,k),1));
    const mode=special[name]??(name?1:0),transparent=mode===4||mode===8;
-   const uniforms={time,television,lamp,clipPlane,roomPower,bedroomPower,sunlight,twilight,hands,electricMap:{value:textures.get('electric')},resolution:{value:size},mode:{value:mode},diffuseMap:name==='yard'?yardUniform:{value:textures.get(name==='rugBlue'?'rug':name)||dummy},lightmap:{value:textures.get('light')},mirrorMap:{value:dummy}};
+   const uniforms={time,television,lamp,clipPlane,roomPower,bedroomPower,sunlight,twilight,hands,electricMap:{value:textures.get('electric')},resolution:{value:size},mode:{value:mode},diffuseMap:name==='yard'?yardUniform:{value:textures.get(name==='rugBlue'?'rug':name==='tulle'?'lace':name)||dummy},lightmap:{value:textures.get('light')},mirrorMap:{value:dummy}};
    const prop=part?.startsWith('prop:')?props.get(part.slice(5)):null;
    const refrigerated=part&&!prop;
    const defines=refrigerated?{REFRIGERATOR:1}:prop?{PORTABLE:1}:{};
    if(refrigerated)uniforms.interiorLight=interiorLight;
+   if(name==='tulle'){
+    const {id,center,width}=windows[area];
+    const travel=new T.Vector3(center,width,0);
+    defines.SLIDING_TULLE=1;uniforms.tulleMotion={value:travel};
+    sliding.push({key:tulleKey(id),travel});
+   }
    const mat=new T.ShaderMaterial({vertexShader,fragmentShader,defines,uniforms,side:T.DoubleSide,transparent,depthWrite:!transparent});
    mat.forceSinglePass=true;
    const obj=new T.Mesh(g,mat);obj.name=name||'misc';
@@ -451,7 +468,7 @@ export async function makeWorld(canvas,progress){
   const rh=Math.round(T.MathUtils.clamp(Math.sqrt(budget*h/w),120,840));
   for(const m of mirrors){m.target.setSize(rw,rh);m.prev=-Infinity}
  }
- function reflection(t,states,roomMask,clockSecond){
+ function reflection(t,states,roomMask,clockSecond,tulleMotion){
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(inv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const state=(+!!states.lamp)|(+!!states.tv<<1)|(+!!states.tap<<2)|(+!!states.kettle<<3)|(roomMask<<4);
@@ -463,8 +480,8 @@ export async function makeWorld(canvas,progress){
    // Screen-space sampling needs the SAME camera pose as this visible frame.
    // Only reuse a recent reflection when the camera and nearby state did not change.
    if(t>=m.prev&&t-m.prev<.11&&m.eye.equals(camera.position)&&m.rotation.equals(camera.quaternion)
-      &&m.state===state&&m.propRevision===propRevision&&m.clockSecond===clockSecond&&m.fridge===hinges.fridge.rotation.y&&m.freezer===hinges.freezer.rotation.y)continue;
-   m.prev=t;m.eye.copy(camera.position);m.rotation.copy(camera.quaternion);m.state=state;m.propRevision=propRevision;m.clockSecond=clockSecond;
+      &&m.state===state&&m.tulleMotion===tulleMotion&&m.propRevision===propRevision&&m.clockSecond===clockSecond&&m.fridge===hinges.fridge.rotation.y&&m.freezer===hinges.freezer.rotation.y)continue;
+   m.prev=t;m.eye.copy(camera.position);m.rotation.copy(camera.quaternion);m.state=state;m.tulleMotion=tulleMotion;m.propRevision=propRevision;m.clockSecond=clockSecond;
    m.fridge=hinges.fridge.rotation.y;m.freezer=hinges.freezer.rotation.y;
    refCam.copy(camera);refCam.position.addScaledVector(normal,-side*2);
    refCam.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(normal);
@@ -515,7 +532,8 @@ export async function makeWorld(canvas,progress){
   // The camera can only see a room from the outside through its doorway.
   // Show all areas during mirror passes, since their view is different.
   for(const z of zones)for(const obj of z)obj.visible=true;
-  reflection(t,states,roomMask,clockSecond);
+  for(const item of sliding)item.travel.z=states[item.key]||0;
+  reflection(t,states,roomMask,clockSecond,sliding.map(item=>item.travel.z).join('/'));
   const x=player.x,z=player.z;
   const inside=[true,x>2.72&&x<6.27&&z<3.96,true,x<2.72&&z<3.01,x<1.6&&z>3,x>6.25];
   for(let i=1;i<zones.length;i++){

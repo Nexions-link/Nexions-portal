@@ -1,6 +1,7 @@
-import {makeWorld} from './world.js?v=6';
+import {makeWorld} from './world.js?v=7';
+import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet} from './sound.js?v=6';
+import {audioOn,begin,step,effect,quiet} from './sound.js?v=7';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 const playerRadius=.173;
 const $=s=>document.querySelector(s), id=s=>document.getElementById(s);
@@ -163,6 +164,7 @@ const items={
 };
 for(const k of circuits)items[k]=['Включить свет','','Выключить свет'];
 items.kitchen=['Включить свет на кухне','','Выключить свет на кухне'];
+for(const key of tulleIds)items[key]=['Раздвинуть тюль','','Задвинуть тюль'];
 const placementItem={id:'place'};
 function updateCarry(){
  const held=world.held,tag=id('carry');tag.hidden=!held;
@@ -229,7 +231,7 @@ function act(item=focus,sx=0,sy=0){
   toast('Сделайте шаг назад, чтобы освободить место для дверцы.',2300);return;
  }
  if(switchOff||k==='kettle')states[k]=on;
- effect(k,on);dirty=true;
+ effect(tulleIds.includes(k)?'tulle':k,on);dirty=true;
  if(k==='kettle'){clearTimeout(toasts.steam);toasts.steam=setTimeout(()=>{states.kettle=false;dirty=true},3100)}
  if(k==='exit'&&clock-quitTime<2.8&&quitTime>0){menu();return}
  if(k==='exit'){quitTime=clock;toast('Вернуться в главное меню? Нажмите ещё раз.',2700)}
@@ -346,6 +348,7 @@ function frame(now){
  const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
  for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
  if(advanceDoors(states,reduced?1:dt))dirty=true;
+ if(advanceTulle(states,dt,reduced))dirty=true;
  const maxRate=id('quality').value==='low'?30:60;
  const animated=states.tv||states.kettle;
  if((dirty||animated||(!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
