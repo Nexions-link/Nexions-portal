@@ -1,6 +1,6 @@
-// No access code, verifier or decrypted state is kept in browser storage.
+// Neither the entered code nor the decrypted scene is persisted in browser storage.
 const read=async(name,signal)=>{
- const r=await fetch('./assets/46/'+name+'.bin?v=20',{signal});
+ const r=await fetch('./assets/46/'+name+'.bin?v=21',{signal});
  if(!r.ok)throw Error('download');
  return new Uint8Array(await r.arrayBuffer())
 };
@@ -46,7 +46,7 @@ export function pad(panel,enter){
    const payload=await unlock(digits,signal,()=>paint('Открываем квартиру…'));
    if(signal.aborted)return;
    if(!payload){pending=null;paint('Код не подошёл. Попробуйте ещё раз.');return}
-   const {makeNeighbor}=await import('./neighbor.js?v=20');
+   const {makeNeighbor}=await import('./neighbor.js?v=21');
    if(signal.aborted)return;
    const scene=await makeNeighbor(payload);
    if(signal.aborted){scene.dispose();return}

@@ -569,7 +569,11 @@ export async function makeWorld(canvas,progress){
   renderer.render(scene,camera);
  }
  resize();progress(1);
- return {draw,resize,prepareStair,setNeighbor(value){neighbor=value},setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
+ function setZoom(value){
+  camera.zoom=value;camera.updateProjectionMatrix();
+  for(const m of mirrors)m.prev=-Infinity;
+ }
+ return {draw,resize,setZoom,prepareStair,setNeighbor(value){neighbor=value},setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
   propBlocks:(x,z,r)=>moveItems.some(item=>item!==held&&item.p.y<.08&&Math.hypot(x-item.p.x,z-item.p.z)<item.r+r),
   get held(){return held},ratio:()=>ratio};
 }

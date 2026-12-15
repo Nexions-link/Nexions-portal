@@ -51,6 +51,7 @@ h1 svg:last-child{transform:scaleX(-1)}
 #hud button{pointer-events:auto}
 .location{position:absolute;top:var(--top);left:var(--edge);height:44px;padding:0 16px;gap:8px;color:#fff3da;background:#1a110b88;border:1px solid #fffae43a;border-radius:28px;backdrop-filter:blur(10px);font-size:15px}
 .location svg{width:18px}
+.zoom-reset{top:calc(var(--top) + 52px);left:auto;right:var(--edge);min-width:44px;padding:0 12px;touch-action:manipulation}
 #reticle{position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;transform:translate(-50%,-50%);background:#fff8e5e6;box-shadow:0 1px 4px #0009;transition:all .16s}
 #reticle.active{width:12px;height:12px;box-shadow:0 0 0 1px white,0 1px 4px #0009;background:#ffffff42}
 #tip,#toast,#action{position:absolute;left:50%;font-size:15px;background:#1c120bbf;border:1px solid #fff4d629;backdrop-filter:blur(14px);border-radius:24px;padding:12px 19px;transform:translateX(-50%);text-align:center;transition:opacity .33s,visibility .35s;width:max-content;max-width:90%;line-height:1.55}

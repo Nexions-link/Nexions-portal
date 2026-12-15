@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и пройдитесь по парадной пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=20">
+  <link rel="stylesheet" href="./style.css?v=21">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -33,6 +33,7 @@
   <button id="roomBtn" class="location" aria-label="План квартиры"><svg><use href="#door"/></svg><span id="room">Прихожая</span></button>
   <div id="reticle"></div>
   <div id="joy"><i></i></div>
+  <button id="resetZoom" class="location zoom-reset" type="button" aria-label="Сбросить приближение" hidden>1×</button>
   <button id="action" hidden><span class="desktop">E</span><svg class="touch"><use href="#hand"/></svg><b></b></button>
   <div id="carry" aria-live="polite" hidden></div>
   <div id="toast" role="status"></div><div id="tip"></div>
@@ -72,7 +73,7 @@
     <div class="touch">
      <p>Ведите пальцем по джойстику слева, чтобы идти. Другой рукой проведите по экрану, чтобы осмотреться.</p>
      <p>Подойдите к предмету и коснитесь его или кнопки с ладонью. Чтобы поставить взятую вещь, наведитесь на свободную поверхность.</p>
-     <p>Коснитесь названия комнаты, чтобы открыть план квартиры.</p>
+     <p>Разведите два пальца для приближения. Сведите их обратно или нажмите «1×», чтобы вернуть обычный обзор. Коснитесь названия комнаты, чтобы открыть план квартиры.</p>
     </div>
    </div>
    <div id="overview" hidden>
@@ -120,6 +121,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=20"></script>
+<script type="module" src="./game.js?v=21"></script>
 </body>
 </html>

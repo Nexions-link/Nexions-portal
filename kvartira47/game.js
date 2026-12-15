@@ -1,5 +1,6 @@
-import {makeWorld} from './world.js?v=20';
-import {pad} from './door.js?v=20';
+import {makePinch} from './pinch.js?v=21';
+import {makeWorld} from './world.js?v=21';
+import {pad} from './door.js?v=21';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
 import {audioOn,begin,step,effect,quiet,connectTelevisionSound} from './sound.js?v=18';
@@ -18,6 +19,16 @@ let sound=get('audio','1')==='1',active=false,dialog='',world,loading,started=fa
 let last=0,clock=0,dirty=true,prevDraw=0,current='',walk=0,foot=0,targets=[],focus=null;
 const view=id('view'),button=id('enter'),stick=id('joy'),action=id('action');
 let stickId=null,lookId=null,dx=0,dz=0,look=null,interactAt=0;
+const zoomButton=id('resetZoom');
+function setZoom(value){
+ if(!world)return;
+ const next=value<1.005?1:value;
+ if(next===world.camera.zoom)return;
+ world.setZoom(next);dirty=true;
+ zoomButton.hidden=next===1;
+}
+const pinch=makePinch(()=>world.camera.zoom,setZoom);
+zoomButton.onclick=()=>{setZoom(1);view.focus({preventScroll:true})};
 // The public tape is fetched only when the television is switched on.
 const defaultCassette=new URL('./assets/tv-98.mp4?v=19',import.meta.url).href;
 let cassetteUrl=null,cassetteEdits=0;
@@ -135,24 +146,24 @@ button.onclick=async()=>{
  }
  player=floorSpawn(0);if(direct46())player=landing46();world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
- syncTime();world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
+ syncTime();setZoom(1);world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
  id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
  id('resident').textContent='Квартира 47';
  id('toast').classList.remove('show');
  view.focus({preventScroll:true});begin();
  world.prepareStair().catch(()=>{}); // Retry at the door if preloading failed.
  last=performance.now();prevDraw=0;requestAnimationFrame(frame);
- tip(touch?'Идите джойстиком, смотрите по сторонам свайпом. Нажмите на название комнаты, чтобы открыть план.':'WASD — идти · Зажмите мышь для обзора · E — действие · M — план',6300);
+ tip(touch?'Идите джойстиком, осматривайтесь одним пальцем и приближайте двумя. Нажмите на название комнаты, чтобы открыть план.':'WASD — идти · Зажмите мышь для обзора · E — действие · M — план',6300);
  if(direct46()){id('tip').classList.remove('show');openDialog('lock')}
  setTimeout(()=>{if(active)id('front').hidden=true},570);
 };
 function release(){
- keySet.clear();lookId=null;look=null;dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
+ keySet.clear();pinch.clear();lookId=null;look=null;dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
  if(document.pointerLockElement)document.exitPointerLock();
 }
 function menu(){
  tv.power(false,tvMix());forgetNeighbor();
- closeDialog();active=started=false;quiet();release();current='';focus=null;action.hidden=true;
+ closeDialog();active=started=false;quiet();release();setZoom(1);current='';focus=null;action.hidden=true;
  for(let h of Object.values(toasts))clearTimeout(h);toasts={};
  button.disabled=false;$('#enter span').textContent=entryLabel();
  id('front').hidden=false;id('front').classList.remove('leaving');id('hud').hidden=id('pauseBtn').hidden=true;id('guide').focus({preventScroll:true});
@@ -266,7 +277,7 @@ function aim(sx=0,sy=0,loose=false){
  if(!world)return null;
  if(player.neighbor)return neighbor.pick(world.camera,sx,sy);
  if(world.held)return placementItem;
- const f=Math.tan(world.camera.fov*Math.PI/360),a=player.yaw,p=player.pitch;
+ const f=Math.tan(world.camera.fov*Math.PI/360)/world.camera.zoom,a=player.yaw,p=player.pitch;
  if(player.stair)return stairAim(player,sx*f*world.camera.aspect,sy*f);
  const picked=world.pickPortable(sx,sy);
  if(picked)return {id:'portable',prop:picked};
@@ -313,6 +324,7 @@ async function crossTo(destination){
   finally{clearTimeout(timer);crossing=false}
   if(paused||!active||player!==source||world.held)return;
  }
+ if(!!player.neighbor!==!!destination.neighbor||!!player.stair!==!!destination.stair)setZoom(1);
  if(player.neighbor&&!destination.neighbor)forgetNeighbor();
  player=destination;
  focus=null;action.hidden=true;id('reticle').classList.remove('active');
@@ -392,7 +404,7 @@ function turn(x,y){
 }
 function drag(x,y,mouse){
  const k=+id('sense').value*(mouse?.0033:2.52/Math.max(330,Math.min(innerHeight,innerWidth)));
- turn(x*k,y*k);
+ turn(x*k/world.camera.zoom,y*k/world.camera.zoom);
 }
 function stickMove(e){
  const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
@@ -407,19 +419,27 @@ stick.onpointercancel=stick.onlostpointercapture=stick.onpointerup=e=>{
  if(stickId!==e.pointerId)return;stickId=null;dx=0;dz=0;$('#joy i').style.transform='';
 };
 view.onpointerdown=e=>{
- if(!active||paused||lookId!==null)return;
- if(document.pointerLockElement){act();return}
+ if(!active||paused)return;
+ if(document.pointerLockElement){if(e.pointerType==='mouse')act();return}
+ if(e.pointerType==='touch'){
+  view.setPointerCapture(e.pointerId);
+  if(pinch.down(e.pointerId,e.clientX,e.clientY)){look=lookId=null;e.preventDefault();return}
+ }
+ if(lookId!==null)return;
  lookId=e.pointerId;view.setPointerCapture(lookId);look={x:e.clientX,y:e.clientY,moved:0,stamp:performance.now()};
  e.preventDefault();
 };
 view.onpointermove=e=>{
- if(lookId!==e.pointerId||!active||paused||document.pointerLockElement)return;
+ if(!active||paused||document.pointerLockElement)return;
+ if(e.pointerType==='touch'&&pinch.move(e.pointerId,e.clientX,e.clientY))return;
+ if(lookId!==e.pointerId)return;
  const x=e.clientX-look.x,y=e.clientY-look.y;
  look.moved+=Math.hypot(x,y);look.x=e.clientX;look.y=e.clientY;
  if(look.moved>3)drag(x,y,e.pointerType==='mouse');
 };
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view&&active&&!paused)drag(e.movementX,e.movementY,true)});
 view.onpointerup=e=>{
+ if(e.pointerType==='touch'&&pinch.end(e.pointerId))return;
  if(lookId!==e.pointerId)return;
  if(look.moved<7&&performance.now()-look.stamp<550){
   const sx=2*e.clientX/innerWidth-1,sy=1-2*e.clientY/innerHeight;
@@ -431,7 +451,10 @@ view.onpointerup=e=>{
  }
  look=lookId=null;
 };
-view.onpointercancel=view.onlostpointercapture=e=>{if(e.pointerId===lookId)look=lookId=null};
+view.onpointercancel=view.onlostpointercapture=e=>{
+ if(e.pointerType==='touch')pinch.end(e.pointerId);
+ if(e.pointerId===lookId)look=lookId=null;
+};
 let wasLocked=false;
 document.addEventListener('pointerlockchange',()=>{
  if(wasLocked&&!document.pointerLockElement&&active&&!paused)openDialog('pauseMenu');

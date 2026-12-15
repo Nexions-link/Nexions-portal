@@ -22,14 +22,14 @@ const fragmentShader=`
  uniform sampler2D diffuseMap,dayMap,lampMap,reflection;
  uniform vec2 screenSize;
  uniform int mode,room;
- uniform float power,clipPass,motion;
+ uniform float power,clipPass,mirrorPlane,motion;
  uniform vec3 bulb;
  float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
  float rectangle(vec2 p,vec2 b,float edge){
   return 1.-smoothstep(-edge,edge,max(abs(p.x)-b.x,abs(p.y)-b.y));
  }
  void main(){
-  if(clipPass>.5 && point.x<-.901)discard;
+  if(clipPass>.5 && point.x<mirrorPlane+.003)discard;
   vec3 n=normalize(normalV);
   if(!gl_FrontFacing)n=-n;
   vec3 eye=normalize(cameraPosition-point);
@@ -163,8 +163,10 @@ export function canWalk(blocks,doors,x,z,r){
 export async function makeNeighbor(payload){
  const {config,buffer,maps}=await loadFiles(payload);
  const {meta,blocks,moves,labels,targets,plan}=config;
+ const mirrorPlane={value:config.bathFit?.mirrorX??-.91};
  const scene=new T.Scene(),materials=new Map(),parts=[],meshes=[],actions=[];
  const screenSize=new T.Vector2(),mirrorTarget=new T.WebGLRenderTarget(384,384),refCam=new T.PerspectiveCamera();
+ const reflectedFrustum=new T.Frustum(),projectionView=new T.Matrix4();
  const mirrorNormal=new T.Vector3(1,0,0),look=new T.Vector3(),clipPass={value:0};
  const power=bulbs.map(()=>({value:1}));
  const state={light0:true,light1:true,light2:true,light3:true,light4:true};
@@ -190,7 +192,7 @@ export async function makeNeighbor(payload){
    const transparent=name==='glass'||name==='voile';
    const uniforms={motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
     diffuseMap:{value:maps.get(name)||maps.get('boards')},room:{value:area},power:power[area],
-    reflection:{value:name==='mirror'?mirrorTarget.texture:null},screenSize:{value:screenSize},clipPass,
+    reflection:{value:name==='mirror'?mirrorTarget.texture:null},screenSize:{value:screenSize},clipPass,mirrorPlane,
     bulb:{value:new T.Vector3(...bulbs[area])}};
    const mat=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide,transparent,depthWrite:!transparent});
    mat.forceSinglePass=true;materials.set(key,mat)
@@ -292,11 +294,12 @@ export async function makeNeighbor(payload){
  }
  function render(renderer,camera){
   renderer.setClearColor(0xe4ecf8);camera.updateMatrixWorld();
-  if(camera.position.z>2.65&&camera.position.x<1.56){
+  if(mirror&&camera.position.z>3.45&&camera.position.x<1.41&&camera.position.x>mirrorPlane.value+.01&&
+     reflectedFrustum.setFromProjectionMatrix(projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsObject(mirror)){
    renderer.getDrawingBufferSize(screenSize);
    const ratio=Math.min(1,768/Math.max(screenSize.x,screenSize.y));
    mirrorTarget.setSize(Math.ceil(screenSize.x*ratio),Math.ceil(screenSize.y*ratio));
-   refCam.copy(camera);refCam.position.x=-1.82-camera.position.x;
+   refCam.copy(camera);refCam.position.x=2*mirrorPlane.value-camera.position.x;
    refCam.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(mirrorNormal);
    camera.getWorldDirection(look).reflect(mirrorNormal);refCam.lookAt(look.add(refCam.position));
    clipPass.value=1;mirror.visible=false;renderer.setRenderTarget(mirrorTarget);
