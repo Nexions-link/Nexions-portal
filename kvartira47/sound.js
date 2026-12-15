@@ -1,18 +1,18 @@
 // All audio is synthesized locally, with no external samples.
-let ct,master,hiss,enabled=true,started=false,timer,stepCount=0;
+let ct,master,radioBus,hiss,radioInside=false,enabled=true,started=false,timer,stepCount=0;
 const layers={};
-function tone(f,t,d,a=.035,wave='sine',end=f){
+function tone(f,t,d,a=.035,wave='sine',end=f,bus=master){
  if(!ct||!enabled)return;
  const o=ct.createOscillator(),v=ct.createGain(),start=ct.currentTime+t;
  o.type=wave;o.frequency.setValueAtTime(f,start);o.frequency.exponentialRampToValueAtTime(end,start+d);
  v.gain.setValueAtTime(.0001,start);v.gain.exponentialRampToValueAtTime(a,start+.012);v.gain.exponentialRampToValueAtTime(.0001,start+d);
- o.connect(v);v.connect(master);o.start(start);o.stop(start+d+.03);
+ o.connect(v);v.connect(bus);o.start(start);o.stop(start+d+.03);
 }
-function noise(f,a,d,loop=false,type='lowpass'){
+function noise(f,a,d,loop=false,type='lowpass',bus=master){
  if(!ct)return;
  const n=ct.createBufferSource(),filter=ct.createBiquadFilter(),v=ct.createGain();
  n.buffer=hiss;n.loop=loop;filter.type=type;filter.frequency.value=f;
- n.connect(filter);filter.connect(v);v.connect(master);
+ n.connect(filter);filter.connect(v);v.connect(bus);
  v.gain.value=a;n.start();
  if(!loop){v.gain.exponentialRampToValueAtTime(.0001,ct.currentTime+d);n.stop(ct.currentTime+d+.01)}
  return {n,v,filter};
@@ -23,6 +23,7 @@ export function audioOn(value,open=false){
   if(open&&!ct){
    ct=new (window.AudioContext||window.webkitAudioContext)();
    master=ct.createGain();master.connect(ct.destination);
+   radioBus=ct.createGain();radioBus.gain.value=+radioInside;radioBus.connect(master);
    hiss=ct.createBuffer(1,ct.sampleRate*2,ct.sampleRate);const data=hiss.getChannelData(0);
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
   }
@@ -64,6 +65,17 @@ export function step(stone=false){
  }
  noise(412+Math.random()*135,.092,.218);tone(93+Math.random()*10,0,.134,.043,'sine',51);
  if(++stepCount%6===0)tone(276,.053,.18,.008,'sine',382);
+}
+// The whole radio mix, including notes already in flight, stays in apartment 47.
+export function setRadioScene(player){
+ const inside=!!player&&!player.stair&&!player.neighbor;
+ if(inside===radioInside)return;
+ radioInside=inside;
+ if(!ct||!radioBus)return;
+ const now=ct.currentTime;
+ radioBus.gain.cancelScheduledValues(now);
+ if(inside)radioBus.gain.setTargetAtTime(1,now,.025);
+ else radioBus.gain.setValueAtTime(0,now);
 }
 let radioTimer;
 const notes=[64,67,71,76,74,71,69,67,62,66,69,74,72,69,67,66,60,64,67,72,71,67,64,62,59,63,66,71,69,66,63,59];
@@ -114,16 +126,21 @@ export function effect(id,on=true){
   for(let i=0;i<55;i++){let t=i*.044; tone(67+4*Math.sin(i*.19),t,.097,.082+.021*Math.sin(i*.15),'triangle',46)}
   noise(178,.103,2.6);break;
  case 'radio':{
-  layers.radio=noise(3600,.01,0,true,'bandpass');
+  layers.radio=noise(3600,.01,0,true,'bandpass',radioBus);
   let i=0;radioTimer=setInterval(()=>{
-   if(!enabled)return;const n=notes[i%notes.length];
-   tone(440*2**((n-69)/12),0,.68,.038,'triangle');
-   if(i%4===0)tone(220*2**((notes[i-i%8]-69)/12),0,1.22,.037);
+   if(enabled&&radioInside){
+    const hz=440*2**((notes[i]-69)/12);
+    tone(hz,0,.68,.038,'triangle',hz,radioBus);
+    if(i%4===0){
+     const bass=220*2**((notes[i-i%8]-69)/12);
+     tone(bass,0,1.22,.037,'sine',bass,radioBus);
+    }
+   }
    i=(i+1)%notes.length;
   },257);break;
  }
  default:noise(944,.081,.303);
  }
 }
-export function quiet(){clearInterval(timer);clearInterval(radioTimer);for(let id in layers)if(id!=='ambience'){layers[id].n.stop();delete layers[id]}audioOn(false)}
+export function quiet(){setRadioScene(null);clearInterval(timer);clearInterval(radioTimer);for(let id in layers)if(id!=='ambience'){layers[id].n.stop();delete layers[id]}audioOn(false)}
 

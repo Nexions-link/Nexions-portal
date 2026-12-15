@@ -4,7 +4,7 @@ import {makeWorld} from './world.js?v=23';
 import {pad} from './door.js?v=25b';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet,connectTelevisionSound} from './sound.js?v=18';
+import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=radio-room-1';
 import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
 import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
@@ -72,6 +72,7 @@ cassetteInput.onchange=()=>{
 };
 const spawn=()=>({x:4.29,z:5.705,y:1.55,yaw:-.018,pitch:-.116});
 let player=spawn(),states={},toasts={},tipTimer;
+function enterScene(next){player=next;setRadioScene(player)}
 let neighbor=null;
 const landing46=()=>({...floorSpawn(2),x:2.305,z:4.576,pitch:-.182});
 const protectedDoor=n=>n===41||n===46;
@@ -166,6 +167,7 @@ button.onclick=async()=>{
  }
  player=floorSpawn(0);
  if(direct()){unit=direct();player=landing()}
+  setRadioScene(player);
  world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
  syncTime();setZoom(1);world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
@@ -255,10 +257,10 @@ function visit(room){
  if(world?.held){closeDialog();toast('Поставьте предмет, прежде чем переходить через план.',2850);return}
  if(player.neighbor){
   const next=neighbor.jump(room);if(!next)return;
-  player=next;
+  enterScene(next);
  }else{
  const [x,z,yaw,pitch]=places[room];
- player={x,z,y:1.55,yaw,pitch};
+ enterScene({x,z,y:1.55,yaw,pitch});
  }
  focus=null;action.hidden=true;id('reticle').classList.remove('active');
  updateRoom();backToMenu=false;closeDialog();id('tip').classList.remove('show');id('toast').classList.remove('show');
@@ -349,7 +351,7 @@ async function crossTo(destination){
  }
  if(!!player.neighbor!==!!destination.neighbor||!!player.stair!==!!destination.stair)setZoom(1);
  if(player.neighbor&&!destination.neighbor)forgetNeighbor();
- player=destination;
+ enterScene(destination);
  focus=null;action.hidden=true;id('reticle').classList.remove('active');
  id('tip').classList.remove('show');id('toast').classList.remove('show');
  const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
