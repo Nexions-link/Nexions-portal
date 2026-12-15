@@ -1,3 +1,4 @@
+import {makeStairwell} from './stairwell.js?v=9';
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
 import {circuits,circuitOn,localTime} from './time.js?v=6';
@@ -447,6 +448,7 @@ export async function makeWorld(canvas,progress){
  tap.position.set(.265,.882,3.801);scene.add(tap);tap.visible=false;
  const bubbles=Array.from({length:6},()=>glow(.56,1.16,1.12,.13,0));
  const frustum=new T.Frustum(),refCam=new T.PerspectiveCamera(),inv=new T.Matrix4(),d=new T.Vector3();
+ let stairwell;
  let ratio=1,quality='auto',speed=1,slow=0,lastDraw=0;
  function setResolution(){
   renderer.setPixelRatio(ratio*speed);renderer.setSize(innerWidth,innerHeight,false);renderer.getDrawingBufferSize(size);
@@ -504,6 +506,14 @@ export async function makeWorld(canvas,progress){
   lastDraw=t;
   camera.position.set(player.x,player.y,player.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+  if(player.stair){
+   stairwell??=makeStairwell();
+   setYardSeason(actual.season);
+   stairwell.update(actual,yardUniform.value);
+   renderer.setClearColor(0x282820);
+   renderer.render(stairwell.scene,camera);
+   return;
+  }
   setYardSeason(actual.season);snow.visible=actual.season==='winter';
   const powers=circuits.map(id=>+circuitOn(states,id,actual));
   roomPower.value.set(...powers.slice(0,4));bedroomPower.value=powers[4];

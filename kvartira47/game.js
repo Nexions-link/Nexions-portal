@@ -1,8 +1,9 @@
-import {makeWorld} from './world.js?v=8';
+import {makeWorld} from './world.js?v=9';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet} from './sound.js?v=7';
+import {audioOn,begin,step,effect,quiet} from './sound.js?v=9';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
+import {stairSpawn,stairGround,floorNumber,hallTargets,EYE,H,FRONT} from './stair-route.js?v=9';
 const playerRadius=.173;
 const $=s=>document.querySelector(s), id=s=>document.getElementById(s);
 const touch=matchMedia('(pointer:coarse),(hover:none),(max-width:560px)').matches;
@@ -13,7 +14,7 @@ function set(name,v){try{localStorage.setItem('k47.'+name,v)}catch{}}
 let sound=get('audio','1')==='1',active=false,dialog='',world,loading,started=false,paused=false,progress=0;
 let last=0,clock=0,dirty=true,prevDraw=0,current='',walk=0,foot=0,targets=[],focus=null;
 const view=id('view'),button=id('enter'),stick=id('joy'),action=id('action');
-let stickId=null,lookId=null,dx=0,dz=0,look=null,interactAt=0,quitTime=0;
+let stickId=null,lookId=null,dx=0,dz=0,look=null,interactAt=0;
 const spawn=()=>({x:4.29,z:5.705,y:1.55,yaw:-.018,pitch:-.116});
 let player=spawn(),states={},toasts={},tipTimer;
 let actual=localTime(),wallSecond=-1;
@@ -65,7 +66,7 @@ button.onclick=async()=>{
   id('error').textContent=view.getContext('webgl2')||view.getContext('webgl')?'Не удалось загрузить квартиру. Проверьте соединение и попробуйте ещё раз.':'Для игры нужен браузер с включённым WebGL.';
   started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
  }
- player=spawn();world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;quitTime=0;current='';states={};id('reticle').classList.remove('active');
+ player=spawn();world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
  syncTime();world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
  id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
@@ -102,6 +103,10 @@ function flip(direction){pageIndex=(pageIndex+direction+memories.length)%memorie
 id('previous').onclick=()=>flip(-1);id('next').onclick=()=>flip(1);id('photo').onclick=()=>flip(1);
 let backToMenu=false;
 function openDialog(kind,back=false){
+ if(kind==='overview'&&player.stair){
+  toast('Квартира №47 находится на втором этаже. Чтобы вернуться, подойдите к её двери.');
+  return;
+ }
  if(started&&!active)return;
  dialog=kind;paused=true;backToMenu=back;release();if(active)audioOn(false);
  id('modalTitle').textContent=({pauseMenu:'Пауза',overview:'План квартиры',explain:'Управление',photos:'Семейный альбом'})[kind];
@@ -134,6 +139,7 @@ const places={
  'Прихожая':[4.29,5.705,-.018,-.116]
 };
 function visit(room){
+ if(player.stair)return;
  if(world?.held){closeDialog();toast('Поставьте предмет, прежде чем переходить через план.',2850);return}
  const [x,z,yaw,pitch]=places[room];
  player={x,z,y:1.55,yaw,pitch};focus=null;action.hidden=true;id('reticle').classList.remove('active');
@@ -144,8 +150,8 @@ for(const g of document.querySelectorAll('[data-room]')){
  g.onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();visit(g.dataset.room)}};
 }
 function updateRoom(){
- const r=room(player.x,player.z);
- if(r!==current){current=r;id('room').textContent=r;}
+ const r=player.stair?'Парадная · '+(player.z>=FRONT?floorNumber(player.ground)+' этаж':Math.min(4,Math.floor((player.ground-.001)/H)+1)+'–'+Math.min(5,Math.floor((player.ground-.001)/H)+2)+' этажи'):room(player.x,player.z);
+ if(r!==current){current=r;id('room').textContent=r;id('roomBtn').setAttribute('aria-label',player.stair?r:'План квартиры');}
 }
 const items={
  phone:['Снять трубку','Гудки. На диске всё ещё наклеен наш старый номер.'],
@@ -160,7 +166,7 @@ const items={
  calendar:['Рассмотреть календарь','Воскресенье, 16 августа 1998 года. До школы ещё две недели.'],
  radio:['Включить радио','Приёмник тихонько заиграл.','Выключить радио'],
  tap:['Открыть кран','Из крана бежит прохладная вода.','Закрыть кран'],
- exit:['Подойти к двери','За дверью слышны шаги. Выйти в главное меню можно через паузу.']
+ exit:['Выйти в парадную'],returnFlat:['Войти в квартиру №47'],knock:['Постучать']
 };
 for(const k of circuits)items[k]=['Включить свет','','Выключить свет'];
 items.kitchen=['Включить свет на кухне','','Выключить свет на кухне'];
@@ -174,7 +180,7 @@ const itemOn=k=>circuits.includes(k)?circuitOn(states,k,actual):!!states[k];
 function aim(sx=0,sy=0,loose=false){
  if(!world)return null;
  if(world.held)return placementItem;
- const picked=world.pickPortable(sx,sy);
+ const picked=player.stair?null:world.pickPortable(sx,sy);
  if(picked)return {id:'portable',prop:picked};
  let best=null,score=100;
  if(current==='Кухня'){
@@ -182,9 +188,9 @@ function aim(sx=0,sy=0,loose=false){
   if(hit)return hit;
  }
  const f=Math.tan(world.camera.fov*Math.PI/360),a=player.yaw,p=player.pitch;
- for(const t of targets){
+ for(const t of player.stair?hallTargets:targets){
   const [x,y,z]=t.p,X=x-player.x,Y=y-player.y,Z=z-player.z,d=Math.hypot(X,Y,Z);
-  if(d>t.range||current!==room(x,z))continue;
+  if(d>t.range||(player.stair?Math.abs(y-1.22-player.ground)>.25:current!==room(x,z)))continue;
   const forward=-Math.sin(a)*X-Math.cos(a)*Z;
   const depth=forward*Math.cos(p)+Y*Math.sin(p);if(depth<.05)continue;
   const u=(Math.cos(a)*X-Math.sin(a)*Z)/depth-sx*f*world.camera.aspect;
@@ -197,12 +203,12 @@ function aim(sx=0,sy=0,loose=false){
 }
 function prompt(){
  const next=aim();
- if(focus?.id!==next?.id||focus?.prop!==next?.prop){
+ if(focus?.id!==next?.id||focus?.prop!==next?.prop||focus?.number!==next?.number){
   focus=next;action.hidden=!next;id('reticle').classList.toggle('active',!!next);
  }
  if(next){
   const pair=items[next.id];
-  const value=next.id==='portable'?'Взять: '+next.prop.label.toLowerCase():next.id==='place'?'Поставить':itemOn(next.id)&&pair[2]?pair[2]:pair[0];
+  const value=next.id==='portable'?'Взять: '+next.prop.label.toLowerCase():next.id==='place'?'Поставить':next.id==='knock'?'Постучать в №'+next.number:itemOn(next.id)&&pair[2]?pair[2]:pair[0];
   const b=$('#action b');if(b.textContent!==value)b.textContent=value;
  }
 
@@ -224,6 +230,16 @@ function act(item=focus,sx=0,sy=0){
   }else toast('Поставьте на свободную ровную поверхность в пределах досягаемости.',2750);
   return;
  }
+ if(k==='exit'||k==='returnFlat'){
+  if(world.held){toast('Поставьте предмет, прежде чем выходить.');return;}
+  player=k==='exit'?stairSpawn():{...spawn(),pitch:-.075};
+  focus=null;action.hidden=true;id('reticle').classList.remove('active');
+  id('tip').classList.remove('show');id('toast').classList.remove('show');
+  const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
+  keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
+  dirty=true;effect('doorway');updateRoom();return;
+ }
+ if(k==='knock'){effect('knock');toast('В квартире №'+item.number+' не ответили.',2100);return}
  const [label,message,switchOff]=items[k];
  if(k==='album'){pageIndex=0;showPhoto();openDialog('photos');return}
  const on=switchOff?!itemOn(k):true;
@@ -233,9 +249,7 @@ function act(item=focus,sx=0,sy=0){
  if(switchOff||k==='kettle')states[k]=on;
  effect(tulleIds.includes(k)?'tulle':k,on);dirty=true;
  if(k==='kettle'){clearTimeout(toasts.steam);toasts.steam=setTimeout(()=>{states.kettle=false;dirty=true},3100)}
- if(k==='exit'&&clock-quitTime<2.8&&quitTime>0){menu();return}
- if(k==='exit'){quitTime=clock;toast('Вернуться в главное меню? Нажмите ещё раз.',2700)}
- else if(on&&message)toast(message,3500);
+ if(on&&message)toast(message,3500);
  else id('toast').classList.remove('show');
  if(k===focus?.id)$('#action b').textContent=states[k]&&switchOff?switchOff:label;
 }
@@ -331,14 +345,23 @@ function move(dt){
   const f=dt*pace/Math.max(1,len),sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
   const u=f*(cs*x+sn*z),v=f*(cs*z-sn*x);
   const px=player.x,pz=player.z;
-  if(canStand(px+u,pz))player.x+=u;
-  if(canStand(player.x,pz+v))player.z+=v;
+  if(player.stair){
+   const gx=stairGround(px+u,pz,player.ground);
+   if(gx!==null){player.x+=u;player.ground=gx}
+   const gz=stairGround(player.x,pz+v,player.ground);
+   if(gz!==null){player.z+=v;player.ground=gz}
+  }else{
+   if(canStand(px+u,pz))player.x+=u;
+   if(canStand(player.x,pz+v))player.z+=v;
+  }
   distance=Math.hypot(player.x-px,player.z-pz);
   dirty=true;walk+=distance;foot+=distance;
-  if(foot>.632){step();foot%=.632}
+  if(foot>.632){step(player.stair);foot%=.632}
   updateRoom();
  }
- const y=1.55+((distance>0&&!reduced)?.017*Math.sin(walk*9.94):0);
+ const height=(player.ground??0)+EYE+((distance>0&&!reduced)?.017*Math.sin(walk*9.94):0);
+ const y=player.stair&&!reduced&&Math.abs(player.y-height)>.001?
+   player.y+(height-player.y)*(1-Math.exp(-dt*17)):height;
  if(Math.abs(y-player.y)>.0005){player.y=y;dirty=true}
 }
 function frame(now){

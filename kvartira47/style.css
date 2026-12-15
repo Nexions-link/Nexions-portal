@@ -137,3 +137,9 @@ select{max-width:116px;color:var(--gold);padding:4px 0;background:#2c1e14;border
 @media (pointer:coarse),(hover:none),(max-width:560px){
  #carry{left:auto;right:max(5vw,env(safe-area-inset-right));bottom:calc(6vh + var(--bottom) + 82px);max-width:51vw;transform:none}
 }
+
+/* The doorway switches between separately rendered interiors, on the same canvas. */
+#crossfade{position:fixed;inset:0;pointer-events:none;z-index:48;background:#1a1610;opacity:0}
+#crossfade.crossing{animation:k47-cross .37s ease-out both}
+@keyframes k47-cross{0%,34%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#crossfade.crossing{animation:none}}

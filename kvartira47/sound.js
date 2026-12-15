@@ -41,8 +41,9 @@ export function begin(){
   tone(1523,0,.166,.007,'sine',2366);tone(1840,.194,.177,.006,'sine',1427);
  },14300);
 }
-export function step(){
+export function step(stone=false){
  if(!ct||!enabled)return;
+ if(stone){noise(765+Math.random()*280,.082,.117);tone(132,.039,.19,.031,'triangle',65);return}
  noise(412+Math.random()*135,.092,.218);tone(93+Math.random()*10,0,.134,.043,'sine',51);
  if(++stepCount%6===0)tone(276,.053,.18,.008,'sine',382);
 }
@@ -57,6 +58,8 @@ export function effect(id,on=true){
   tone(on?146:104,on?0:.38,.148,.086,'sine',on?79:47);
   return;
  }
+ if(id==='knock'){for(const t of [0,.15,.3])tone(136,t,.105,.108,'triangle',58);return}
+ if(id==='doorway'){tone(108,0,.26,.09,'triangle',55);noise(802,.06,.33);return}
  if(id==='tulle'){noise(1130,.042,.38,false,'bandpass');return}
  if(!on){noise(1744,.076,.073);return}
  noise(1777,.043,.095);
