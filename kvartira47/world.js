@@ -34,6 +34,10 @@ const vertexShader=`
  }`;
 const fragmentShader=`
  uniform sampler2D diffuseMap,lightmap,electricMap,mirrorMap;
+ #ifdef CRT_SCREEN
+ uniform sampler2D tvMap;
+ uniform float tvReady;
+ #endif
  uniform vec4 roomPower;
  uniform float bedroomPower,sunlight,twilight;
  uniform vec3 hands;
@@ -152,10 +156,19 @@ const fragmentShader=`
    col=base*max(light*folds,vec3(.11,.104,.10)*(.48+.52*sunlight));
   }
   if(mode==6)col=base*(.145+.29*sunlight+.81*power);
+  #ifdef CRT_SCREEN
   if(mode==7){
-    col=mix(vec3(.115,.12,.11)+vec3(.095,.075,.05)*tex.y+glint+edge*.105,card(tex)+glint*.25,television);
-    col*=1.-.41*pow(length(tex-.5)*1.48,3.);
+   vec3 signal=card(tex)*.58;
+   if(tvReady>.5){
+    signal=texture2D(tvMap,tex).rgb;
+    // Keep scanlines subtle for readability at normal play distance.
+    float lit=1.-.075*(.5+.5*cos(tex.y*500.));
+    signal=signal*lit+vec3(.018,.014,.010);
+   }
+   col=mix(vec3(.115,.12,.11)+vec3(.095,.075,.05)*tex.y+glint+edge*.105,signal+glint*.17,television);
+   col*=1.-.41*pow(length(tex-.5)*1.48,3.);
   }
+  #endif
   if(mode==8)col=vec3(.36+.34*sunlight,.46+.36*sunlight,.58+.26*sunlight)+glint;
   if(mode==9)col=base*(.49+abs(sin(tex.x*150.8))*.28+.85*lamp);
   if(mode==10){
@@ -230,6 +243,7 @@ export async function makeWorld(canvas,progress){
  const sliding=[],mirrors=[],zones=Array.from({length:6},()=>[]);
  const portals=[null,[3.55,3.8,5.05,4.1],null,[1.55,2.88,2.58,3.14],[1.465,3.694,1.682,4.675],[6.16,4.235,6.38,5.26]].map(p=>p&&new T.Box3(new T.Vector3(p[0],0,p[1]),new T.Vector3(p[2],2.08,p[3])));
  const dummy=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);dummy.needsUpdate=true;
+ const tvMap={value:dummy},tvReady={value:0};
  const interiorLight={value:new T.Vector2()},hinges={},fridgeParts=[],solid=[];
  const props=new Map((data.props||[]).map(spec=>{
    const home=new T.Vector3(...spec.p),node=new T.Group();
@@ -255,6 +269,7 @@ export async function makeWorld(canvas,progress){
    const refrigerated=part&&!prop;
    const defines=refrigerated?{REFRIGERATOR:1}:prop?{PORTABLE:1}:{};
    if(refrigerated)uniforms.interiorLight=interiorLight;
+   if(name==='tv'){defines.CRT_SCREEN=1;uniforms.tvMap=tvMap;uniforms.tvReady=tvReady;}
    if(name==='tulle'){
     const {id,center,width}=windows[area];
     const travel=new T.Vector3(center,width,0);
@@ -552,7 +567,7 @@ export async function makeWorld(canvas,progress){
   renderer.render(scene,camera);
  }
  resize();progress(1);
- return {draw,resize,prepareStair,blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
+ return {draw,resize,prepareStair,setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
   propBlocks:(x,z,r)=>moveItems.some(item=>item!==held&&item.p.y<.08&&Math.hypot(x-item.p.x,z-item.p.z)<item.r+r),
   get held(){return held},ratio:()=>ratio};
 }

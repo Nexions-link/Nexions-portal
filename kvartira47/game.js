@@ -1,7 +1,9 @@
-import {makeWorld} from './world.js?v=17';
+import {makeWorld} from './world.js?v=18';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet} from './sound.js?v=10';
+import {audioOn,begin,step,effect,quiet,connectTelevisionSound} from './sound.js?v=18';
+import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
+import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 import {stairSpawn,stairGround,floorSpawn,location as stairName,doorPlan,stairAim,EYE} from './stair-route.js?v=10';
 const playerRadius=.173;
@@ -15,6 +17,47 @@ let sound=get('audio','1')==='1',active=false,dialog='',world,loading,started=fa
 let last=0,clock=0,dirty=true,prevDraw=0,current='',walk=0,foot=0,targets=[],focus=null;
 const view=id('view'),button=id('enter'),stick=id('joy'),action=id('action');
 let stickId=null,lookId=null,dx=0,dz=0,look=null,interactAt=0;
+// Set a default asset only for a clip cleared for public publication.
+const defaultCassette=null;
+let cassetteUrl=null,cassetteEdits=0;
+const cassetteInput=id('cassetteInput'),cassetteLoad=id('cassetteLoad'),cassetteClear=id('cassetteClear');
+const setCassette=blob=>{
+ if(cassetteUrl)URL.revokeObjectURL(cassetteUrl);
+ cassetteUrl=blob?URL.createObjectURL(blob):null;
+ cassetteClear.hidden=!cassetteUrl;
+ cassetteLoad.textContent=cassetteUrl?'Заменить видео для телевизора':'Выбрать видео для телевизора';
+};
+if(defaultCassette){cassetteLoad.hidden=cassetteClear.hidden=true}
+else loadCassette().then(file=>{if(file&&!cassetteEdits)setCassette(file)}).catch(()=>{});
+const tv=makeTvPlayer({
+ src:()=>cassetteUrl||defaultCassette,
+ connect:connectTelevisionSound,
+ update:()=>{world?.setTvSignal(tv.texture,tv.ready);dirty=true},
+ onError:()=>toast('Кассета не загрузилась. Выключите телевизор и попробуйте ещё раз.')
+});
+const tvHere=()=>!player.stair&&(current==='Гостиная'||current==='Прихожая');
+const tvMix=()=>({near:tvHere(),level:tvLevel(player.x,player.z,current),audible:sound});
+const syncTv=()=>{const {near,level,audible}=tvMix();tv.sync(active&&!paused&&states.tv,near,level,audible)};
+const changeCassette=(file)=>{
+ cassetteEdits++;
+ if(states.tv){
+  states.tv=false;tv.power(false,tvMix());prompt();
+ }
+ tv.unload();setCassette(file);
+};
+cassetteLoad.onclick=()=>cassetteInput.click();
+cassetteClear.onclick=()=>{
+ changeCassette(null);eraseCassette().catch(()=>{});
+
+};
+cassetteInput.onchange=()=>{
+ const file=cassetteInput.files[0];cassetteInput.value='';
+ if(!file)return;
+ changeCassette(file);
+
+ storeCassette(file).catch(()=>{});
+ if(!paused)toast('Кассета вставлена. Теперь включите телевизор.',3400);
+};
 const spawn=()=>({x:4.29,z:5.705,y:1.55,yaw:-.018,pitch:-.116});
 let player=spawn(),states={},toasts={},tipTimer;
 let actual=localTime(),wallSecond=-1;
@@ -90,6 +133,7 @@ function release(){
  if(document.pointerLockElement)document.exitPointerLock();
 }
 function menu(){
+ tv.power(false,tvMix());
  closeDialog();active=started=false;quiet();release();current='';focus=null;action.hidden=true;
  for(let h of Object.values(toasts))clearTimeout(h);toasts={};
  button.disabled=false;$('#enter span').textContent='Войти в квартиру';
@@ -119,7 +163,7 @@ let backToMenu=false;
 function openDialog(kind,back=false){
  if(kind==='overview'&&player.stair)kind='levels';
  if(started&&!active)return;
- dialog=kind;paused=true;backToMenu=back;release();if(active)audioOn(false);
+ dialog=kind;paused=true;backToMenu=back;release();if(active)audioOn(false);syncTv();
  id('showPlan').textContent=player.stair?'Этажи парадной':'План квартиры';
  id('modalTitle').textContent=({pauseMenu:'Пауза',overview:'План квартиры',levels:'Этажи парадной',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
  for(const item of ['pauseMenu','overview','explain','photos','levels'])id(item).hidden=item!==kind;
@@ -135,7 +179,7 @@ function openDialog(kind,back=false){
 function closeDialog(){
  if(dialog&&backToMenu){openDialog('pauseMenu');return}
  id('sheet').hidden=true;paused=false;dialog='';dirty=true;last=performance.now();
- if(active){audioOn(sound,true);view.focus({preventScroll:true})}
+ if(active){audioOn(sound,true);view.focus({preventScroll:true})}syncTv();
 }
 id('guide').onclick=()=>openDialog('explain');id('showHelp').onclick=()=>openDialog('explain',true);
 id('pauseBtn').onclick=()=>openDialog('pauseMenu');id('roomBtn').onclick=()=>openDialog('overview');id('showPlan').onclick=()=>openDialog('overview',true);
@@ -168,7 +212,7 @@ function updateRoom(){
 }
 const items={
  phone:['Снять трубку','Гудки. На диске всё ещё наклеен наш старый номер.'],
- tv:['Включить телевизор','Эфир начнётся в шесть. Пока показывают настроечную таблицу.','Выключить телевизор'],
+ tv:['Включить телевизор','','Выключить телевизор'],
  lamp:['Включить торшер','Под этим абажуром бабушка по вечерам вязала носки.','Выключить торшер'],
  cat:['Погладить кота','Рыжик замурлыкал, даже не открыв глаз.'],
  album:['Открыть альбом','Август 1989-го. Мы на даче. Дедушка держит огромный кабачок, а я еле достаю ему до локтя.'],
@@ -298,9 +342,11 @@ function act(item=focus,sx=0,sy=0){
   toast('Сделайте шаг назад, чтобы освободить место для дверцы.',2300);return;
  }
  if(switchOff||k==='kettle')states[k]=on;
+ if(k==='tv'&&(!on||cassetteUrl||defaultCassette))tv.power(on,tvMix());
  effect(tulleIds.includes(k)?'tulle':k,on);dirty=true;
  if(k==='kettle'){clearTimeout(toasts.steam);toasts.steam=setTimeout(()=>{states.kettle=false;dirty=true},3100)}
- if(on&&message)toast(message,3500);
+ if(k==='tv'&&on&&!cassetteUrl&&!defaultCassette)toast('Видео для телевизора можно выбрать в меню паузы.',3500);
+ else if(on&&message)toast(message,3500);
  else id('toast').classList.remove('show');
  if(k===focus?.id)$('#action b').textContent=states[k]&&switchOff?switchOff:label;
 }
@@ -424,7 +470,8 @@ function frame(now){
  if(advanceDoors(states,reduced?1:dt))dirty=true;
  if(advanceTulle(states,dt,reduced))dirty=true;
  const maxRate=id('quality').value==='low'?30:60;
- const animated=states.tv||states.kettle;
+ syncTv();
+ const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle;
  if((dirty||animated||(!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
   world.draw(player,clock,states,dirty&&!wallTick,actual,wallSecond);prompt();prevDraw=now;dirty=false;
  }

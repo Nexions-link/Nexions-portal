@@ -105,6 +105,8 @@
     <button id="showHelp" class="option">Управление</button>
     <div class="option"><label for="sense">Чувствительность</label><input type="range" min="0.35" max="2.1" step="0.05" id="sense" value="1"></div>
     <div class="option"><label for="quality">Графика</label><select id="quality"><option value="auto">Авто</option><option value="high">Высокая</option><option value="low">Экономная</option></select></div>
+    <button class="option" id="cassetteLoad">Выбрать видео для телевизора</button>
+    <button class="option" id="cassetteClear" hidden>Извлечь кассету</button>
     <button id="quit" class="option">Выйти в меню</button>
    </div>
    <button id="ok" class="gold">Понятно</button>
@@ -112,6 +114,7 @@
  </div>
 </main>
 <div id="crossfade" aria-hidden="true"></div>
-<script type="module" src="./game.js?v=17"></script>
+<input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
+<script type="module" src="./game.js?v=18"></script>
 </body>
 </html>

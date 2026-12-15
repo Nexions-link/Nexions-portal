@@ -31,6 +31,21 @@ export function audioOn(value,open=false){
   master.gain.setTargetAtTime(enabled?.65:0,ct.currentTime,.028);
  }catch{ct=null}
 }
+// Web Audio gain works for spatial volume on iPhone, where setting
+// an HTML media element's volume may have no effect.
+export function connectTelevisionSound(video){
+ if(!ct||!master)return null;
+ try{
+  const source=ct.createMediaElementSource(video),gain=ct.createGain();
+  gain.gain.value=0;source.connect(gain);gain.connect(master);
+  let previous=0;
+  return level=>{
+   if(Math.abs(level-previous)<.008&&level!==0)return;
+   if(level===previous)return;
+   gain.gain.setTargetAtTime(level,ct.currentTime,.075);previous=level;
+  };
+ }catch{return null}
+}
 export function begin(){
  if(!ct)return;
  if(!started){layers.ambience=noise(335,.032,0,true);started=true}
@@ -87,7 +102,7 @@ export function effect(id,on=true){
  case 'pickup':tone(710,0,.065,.037,'sine',510);break;
  case 'putdown':noise(1050,.085,.12);tone(358,0,.076,.044,'triangle',220);break;
  case 'lamp':tone(1164,0,.083,.05,'triangle',588);break;
- case 'tv':layers.tv=noise(3300,.016,0,true,'bandpass');tone(1600,0,.14,.026,'sine',721);break;
+ case 'tv':tone(1400,0,.13,.024,'sine',680);break;
  case 'tap':layers.tap=noise(1893,.105,0,true,'bandpass');break;
  case 'kettle':noise(1734,.078,1.93);tone(712,.27,2.77,.061,'sine',1655);tone(1412,.28,2.42,.022,'sine',3300);break;
  case 'phone':
