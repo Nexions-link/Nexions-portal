@@ -1,5 +1,5 @@
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=21';
+import {makeWorld} from './world.js?v=22';
 import {pad} from './door.js?v=21';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';

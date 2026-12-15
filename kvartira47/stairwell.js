@@ -93,7 +93,7 @@ export async function makeStairwell(loader,shared,binary){
   maps.set(key,t);
  });
  const [{meta},buffer]=await Promise.all([
-  fetch(directory+'flat.json?v=17').then(r=>r.json()),binary(directory+'flat.bin?v=17'),...load
+  fetch(directory+'flat.json?v=22').then(r=>r.json()),binary(directory+'flat.bin?v=22'),...load
  ]);
  let offset=0;
  function take(Type,n){

@@ -1,5 +1,5 @@
 import {windowGlintShader} from './window-glints.js?v=16';
-import {makeStairwell} from './stairwell.js?v=17';
+import {makeStairwell} from './stairwell.js?v=22';
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
 import {circuits,circuitOn,localTime} from './time.js?v=6';
