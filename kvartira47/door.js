@@ -1,6 +1,6 @@
 // Neither the entered code nor the decrypted scene is persisted in browser storage.
 const read=async(name,signal,number)=>{
- const r=await fetch('./assets/'+number+'/'+name+'.bin?v='+(number===41?25:24),{signal});
+ const r=await fetch('./assets/'+number+'/'+name+'.bin?v='+(number===41?'25-cabinet1':24),{signal});
  if(!r.ok)throw Error('download');
  return new Uint8Array(await r.arrayBuffer())
 };
