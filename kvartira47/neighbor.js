@@ -11,7 +11,13 @@ const vertexShader=`
  varying vec2 coord,baked;
  varying vec4 irradiance,finishColor;
  varying vec3 normalV,point;
+ #ifdef HOME46
+ varying vec3 surfacePoint,facets;
+ #endif
  void main(){
+  #ifdef HOME46
+  surfacePoint=position;facets=normal;
+  #endif
   coord=uv;baked=lm;irradiance=vec4(incident,electric);finishColor=surface;
   mat3 basis=mat3(modelMatrix);
   // Inverse transpose for rigid objects and curtains compressed along their rail.
@@ -33,6 +39,18 @@ const fragmentShader=`
  uniform vec4 applianceTime;
  #ifdef HOME46
  uniform vec4 lights;
+ uniform float loggiaPower;
+ uniform sampler2D relief;
+ varying vec3 surfacePoint,facets;
+ // Surface-space bump gradients work on both stationary and moving parts.
+ vec3 bumpNormal(vec3 normal, float height){
+  vec3 dx=dFdx(point),dy=dFdy(point);
+  vec3 u=cross(dy,normal),v=cross(normal,dx);
+  float area=dot(dx,u);
+  vec3 bump=(dFdx(height)*u+dFdy(height)*v)*sign(area);
+  float scale=max(max(abs(area),length(bump)*7.5),1.e-10);
+  return normalize(normal-bump/scale);
+ }
  uniform vec3 openings;
  uniform vec2 gathered;
  uniform vec4 doorLines[3];
@@ -93,6 +111,16 @@ const fragmentShader=`
    else sig=1.-smoothstep(.032,.068,length(vec2(q.x,abs(q.y)-.125)));
    gl_FragColor=vec4(vec3(.029,.031,.034)+min(1.,sig)*(mode==12?vec3(.87,.133,.071):vec3(.14,.55,.98)),1.);return;
   }
+  #ifdef HOME46
+  if(mode==17){
+   gl_FragColor=vec4(mix(vec3(.32,.68,.78),vec3(.54,.55,.53),power),1.);return;
+  }
+  if(mode==23){
+   float glow=pow(max(0.,dot(n,eye)),.54);
+   vec3 shell=vec3(.39,.396,.408)+vec3(.22,.233,.25)*climate.x+.095*glow;
+   gl_FragColor=vec4(mix(shell,albedo*(.87+.235*glow),power),1.);return;
+  }
+  #endif
   if(mode==4&&power>.1){
    #ifdef HOME46
     gl_FragColor=vec4(albedo*mix(.72,1.02,power),1.);
@@ -119,7 +147,8 @@ const fragmentShader=`
   windowLight*=mix(.724,1.,veil);
   vec3 tintDay=mix(vec3(.647,.79,1.18),vec3(.992,1.,1.02),day);
   tintDay=mix(tintDay,vec3(1.37,.886,.627),late*.875);
-  float sleepEdge=threshold(vec2(1.45,2.565),1.95)*openings.x;
+  // Ambient light from adjacent rooms.
+  float sleepEdge=threshold(vec2(1.45,2.599),1.95)*openings.x;
   float bathEdge=threshold(vec2(.391,4.02),2.72)*openings.y;
   float kitchenEdge=threshold(vec2(1.45,3.575),1.94);
   float spill=0.;
@@ -131,7 +160,25 @@ const fragmentShader=`
   spill*=.214*(1.-.641*power);
   vec3 light=sky.rgb*windowLight*tintDay+power*sky.w*white;
   light+=white*spill*(.92+.19*n.y);
+  // Light through the glazed part and the open doorway, with a warm return
+  // on the jamb. The kitchen switch stays independent of the balcony.
+  if(room==2){
+   float portal=threshold(vec2(6.294,4.19),2.7)*(.25+.75*openings.z+.28*smoothstep(.82,1.,point.y));
+   light+=loggiaPower*vec3(.16,.119,.078)*portal;
+  }
   if(room==0)light+=tintDay*windowLight*(.082*kitchenEdge+.071*sleepEdge);
+  // Keep the glazed loggia below clipping in full daylight.
+  if(room==4)light*=vec3(.895,.89,.887)*mix(1.,.817,day);
+  if(room==2){
+   float glow=power*threshold(vec2(3.92,4.23),2.2)*smoothstep(2.23,2.61,point.y);
+   light+=vec3(.322,.132,.029)*glow;
+  }
+  // The hall and kitchen share a level tiled threshold without a door.
+  if(mode==18&&(room==0||room==2)&&point.z>3.18&&point.z<4.02){
+   float mixFloor=1.-smoothstep(.009,.405,abs(point.x-1.5));
+   vec3 through=(lights.x+lights.z)*vec3(.279,.251,.211)+windowLight*tintDay*.147;
+   light=mix(light,through,mixFloor);
+  }
   // Moving doors and drawers retain contact at the hinge but receive light
   // from their new orientation when the panel swings out of its recess.
   if(motion>.001&&mode!=8){
@@ -158,45 +205,131 @@ const fragmentShader=`
   }
   #endif
   float grain=noise(gl_FragCoord.xy)-.5;
+  #ifdef HOME46
+  // Use object coordinates so that pores stay on a moving drawer. A single
+  // mipmapped lookup supplies the three kinds of fine detail used here.
+  vec3 face=abs(facets);
+  vec2 flatUV=face.y>.64?surfacePoint.xz:(face.x>face.z?surfacePoint.zy:surfacePoint.xy);
+  bool wovenSurface=mode==5||mode==11||mode==25;
+  bool plank=mode==2||mode==18;
+  bool mineral=mode==19||mode==20;
+  vec2 detailUV=wovenSurface?coord*1.83:flatUV*(mode==10?1.87:2.483);
+  vec3 detail=texture2D(relief,detailUV).rgb-.5;
+  float micro=detail.r;
+  float rough=.82;
+  #endif
   float edge=pow(clamp(1.-abs(dot(n,eye)),0.,1.),4.);
   vec3 reflected=reflect(-eye,n);
   float gloss=finishColor.w;
+  #ifdef HOME46
+  float height=0.;
+  if(mode==1||plank||mineral||mode==25){
+   vec3 tex=texture2D(diffuseMap,coord).rgb;
+   albedo*=tex;
+   if(plank){
+    // Recess narrow grout lines, preserving their width at glancing angles.
+    float coat=smoothstep(.45,.755,tex.g);
+    height=.00096*coat+.00040*tex.g+.00018*detail.g;
+    rough=mode==18?.35:.535;
+    gloss*=mix(.12,1.,coat)*(.884+.72*(tex.r-.729)+.31*detail.g);
+    albedo*=1.+.072*detail.g;
+   }else if(mineral){
+    height=(mode==20?.00019:.00057)*(tex.r+.58*micro);
+    rough=mode==20?.388:.593;
+    albedo*=1.+.063*micro;
+    gloss*=.896+.54*(tex.r-.695);
+   }
+  }
+  if(wovenSurface){
+   float yarn=detail.b+.35*detail.g;
+   height=.00054*yarn;
+   albedo*=1.+.163*yarn+.058*micro;
+   gloss=.017;
+  }else if(mode==21){
+   height=micro*.00043;
+   albedo*=1.+.073*micro;
+   rough=.917;
+  }else if(mode==22||mode==9){
+   height=micro*.00013;
+   rough=.693;
+   albedo*=1.+.044*micro+.024*detail.g;
+  }else if(mode==10){
+   height=.000084*detail.g;
+   albedo*=.976+.125*detail.g;
+   rough=.422;
+  }else if(mode==24){
+   rough=.109;
+  }else if(mode==0){
+   rough=mix(.89,.252,gloss);
+  }
+  rough=clamp(rough+.096*micro,.1,1.);
+  n=bumpNormal(n,height);
+  reflected=reflect(-eye,n);
+  #else
   if(mode==1 || mode==2){
    vec3 tex=texture2D(diffuseMap,coord).rgb;
    albedo*=tex;
    if(mode==2)gloss*=.56+.95*(tex.r-.42);
   }
   if(mode==5||mode==11)albedo*=.989+.022*grain;
+  #endif
   if(mode==11){
    vec3 tint=vec3(.986,.746,.418);
    float stripe=sin(coord.x*21.13274+coord.y*1.6)+.26*cos(coord.y*13.+coord.x*4.);
    albedo=mix(albedo,tint,smoothstep(.36,.397,stripe-abs(coord.y-.51-.092*cos(coord.x*18.))*3.06));
   }
   if(mode==9)albedo*=.98+.017*sin(coord.y*112.+sin(coord.x*5.))+.014*grain;
+  #ifndef HOME46
   if(mode==10)albedo*=.974+.022*noise(vec2(0.,floor(point.y*2400.)))+.012*grain;
+  #endif
   vec3 col=albedo*pow(max(light,vec3(.008)),vec3(.465));
   col*=room==2?vec3(.956,.966,.985):room==1?vec3(.946,.945,.94):vec3(.964,.965,.957);
   vec3 delta=bulb-point,ray=normalize(delta);
   float spec=max(0.,dot(reflected,ray));
   float dist=length(delta);
   #ifdef HOME46
-  vec3 shine=white*(.097*pow(spec,9.)+.487*pow(spec,57.))*power/(.88+.34*dist*dist);
+  // Broad sheen on paint, narrow highlights on the range and glazed tile.
+  float litSurface=clamp(.24+sky.w*1.1,.2,1.);
+  float width=1.-rough;
+  float sparkle=pow(spec,6.+175.*width*width);
+  float energy=.211*pow(spec,5.)+(.36+1.53*width*width)*sparkle;
+  vec3 shine=white*energy*power*litSurface/(.81+.244*dist*dist);
+  if(wovenSurface){
+   col+=sqrt(light)*(.021+.082*edge)*(.8+.34*detail.b);
+  }
+  if(mode==10){
+   float band=exp(-abs(reflected.y-.29)*4.7);
+   vec3 surround=mix(vec3(.43,.412,.397),vec3(1.,.992,.98),smoothstep(-.35,.67,reflected.y));
+   col*=surround*.53+.41;
+   shine+=sqrt(light)*(.21*band+.076*pow(abs(reflected.z),6.));
+  }
+  if(mode==24){
+   vec3 wall=mix(vec3(.048,.044,.038),vec3(.137,.151,.158),smoothstep(-.45,.52,reflected.y));
+   shine+=wall*sqrt(light)*(.41+.93*edge);
+  }
   #else
   vec3 shine=white*(.085*pow(spec,7.)+1.6*pow(spec,100.))*power/(.61+.28*dist*dist);
   #endif
   if(room==1||room==2||room==4){
+   #ifdef HOME46
+   float t=((room==4?7.54:6.32)-point.x)/max(.001,reflected.x);
+   vec2 uv=point.zy+t*reflected.zy-vec2(room==1?1.49:4.45,room==4?1.78:1.532);
+   float blur=.024+rough*rough*(.45+.123*min(4.,abs(t)));
+   float win=rectangle(uv,vec2(room==4?1.16:.79,.713),blur);
+   win*=.41+.59*smoothstep(.018,.022+blur,abs(uv.x));
+   shine+=tintDay*win*(.114+.316*width+.524*edge)*step(.02,reflected.x)*windowLight;
+   #else
    float t=(6.32-point.x)/max(.001,reflected.x);
    vec2 uv=point.zy+t*reflected.zy-vec2(room==1?1.49:4.45,1.532);
    float blur=.12+.4*(1.-gloss);
    float win=rectangle(uv,vec2(.79,.735),blur);
    win*=.47+.53*smoothstep(.02,blur,abs(uv.x));
-   #ifdef HOME46
-   shine+=tintDay*win*(.174+edge*.256)*step(.02,reflected.x)*windowLight;
-   #else
    shine+=vec3(.66,.8,1.)*win*(.68+edge*.54)*step(.02,reflected.x)*windowLight;
    #endif
   }
+  #ifndef HOME46
   if(mode==10)shine+=vec3(.29,.33,.365)*pow(max(0.,1.-abs(reflected.z-.312)),3.);
+  #endif
   if(mode==16){
    vec3 tint=mix(vec3(.384,.445,.515),vec3(.839,.91,.962),climate.x);
    float reflectivity=.009+edge*.123+min(.048,.097*shine.b);
@@ -222,11 +355,14 @@ const fragmentShader=`
   }
   col+=gloss*shine*min(vec3(1.),.3+light);
   col+=.036*gloss*edge;
+  #ifdef HOME46
+  // Smooth shoulder to preserve folds and painted surfaces near the windows.
+  vec3 above=max(col-.688,0.);
+  col=min(vec3(.688),col)+.301*(1.-exp(-above*3.323));
+  col=(col-.45)*1.029+.448+grain*.0056;
+  #else
   vec3 above=max(col-.865,0.);
   col=min(vec3(.865),col)+.144*(1.-exp(-above*6.79));
-  #ifdef HOME46
-  col=(col-.45)*1.019+.45+grain*.0056;
-  #else
   col=(col-.45)*1.046+.444+grain*.007;
   if(room==2&&point.y>2.42){
    col+=vec3(.24,.114,.011)*power*exp(-3.3*length(delta));
@@ -323,7 +459,8 @@ export async function makeNeighbor(payload){
  const feed=makeWeatherFeed({storage,onChange:()=>{weatherChanged=true;weatherAck?.()}});
  const power=bulbs.map(()=>({value:1}));
  const state={light0:true,light1:true,light2:true,light3:true,light4:true};
- const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11,digits:12,digitsCool:13,windowClear:16,reflectTV:14,city:15};
+ const modes={boards:2,horizon:3,led:4,cloth:5,glass:6,mirror:7,voile:8,ash:9,steel:10,plush:11,digits:12,digitsCool:13,windowClear:16,reflectTV:14,city:15,
+  locator:17,ceramic:18,mineral:19,quartz:20,paint:21,satin:22,opal:23,tinted:24,crowns:25,runner:25};
  let offset=0,ring;
  function take(Type,n){
   const view=new Type(buffer,offset,n);
@@ -344,8 +481,10 @@ export async function makeNeighbor(payload){
   const key=name+area+(moves[part]?part:'');
   if(!materials.has(key)){
    const transparent=name==='glass'||name==='voile'||name==='windowClear';
-   const uniforms={lights,openings,gathered,doorLines,meteo,climate,weatherTime,applianceTime,motion:{value:0},mode:{value:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
-    diffuseMap:{value:maps.get(name)||maps.get('boards')},room:{value:area},power:power[area],
+   const uniforms={lights,openings,gathered,doorLines,meteo,climate,weatherTime,applianceTime,motion:{value:0},mode:{value:(!modern&&modes[name]>16)?1:modes[name]??(name?1:0)},dayMap:{value:maps.get('light')},lampMap:{value:maps.get('electric')},
+    relief:{value:maps.get('relief')||maps.get('boards')},loggiaPower:power[4],
+    diffuseMap:{value:maps.get(name)||maps.get('boards')},room:{value:area},
+    power:name==='locator'?power[Number(part.slice(-1))]:power[area],
     reflection:{value:null},screenSize:{value:screenSize},clipPass,cutPlane,
     bulb:{value:new T.Vector3(...bulbs[area])}};
    const mat=new T.ShaderMaterial({defines:modern?{HOME46:1}:{},vertexShader,fragmentShader,uniforms,side:T.DoubleSide,transparent,depthWrite:!transparent});
