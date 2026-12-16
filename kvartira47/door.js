@@ -1,6 +1,6 @@
 // Neither the entered code nor the decrypted scene is persisted in browser storage.
 const read=async(name,signal,number)=>{
- const r=await fetch('./assets/'+number+'/'+name+'.bin?v='+(number===41?'25-cabinet1':'46-room28'),{signal});
+ const r=await fetch('./assets/'+number+'/'+name+'.bin?v='+(number===41?'25-cabinet1':'46-hall29'),{signal});
  if(!r.ok)throw Error('download');
  return new Uint8Array(await r.arrayBuffer())
 };
@@ -46,7 +46,7 @@ export function pad(panel,enter,selected=()=>46){
    const payload=await unlock(digits,signal,()=>paint('Открываем квартиру…'),selected());
    if(signal.aborted)return;
    if(!payload){pending=null;paint('Код не подошёл. Попробуйте ещё раз.');return}
-   const {makeNeighbor}=await import('./neighbor.js?v=46-room28');
+   const {makeNeighbor}=await import('./neighbor.js?v=46-hall29');
    if(signal.aborted)return;
    const scene=await makeNeighbor(payload);
    if(signal.aborted){scene.dispose();return}

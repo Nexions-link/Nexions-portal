@@ -148,7 +148,7 @@ const fragmentShader=`
   vec3 tintDay=mix(vec3(.647,.79,1.18),vec3(.992,1.,1.02),day);
   tintDay=mix(tintDay,vec3(1.37,.886,.627),late*.875);
   // Ambient light from adjacent rooms.
-  float sleepEdge=threshold(vec2(1.45,2.599),1.95)*openings.x;
+  float sleepEdge=threshold(vec2(1.45,2.564),1.95)*openings.x;
   float bathEdge=threshold(vec2(.391,4.02),2.72)*openings.y;
   float kitchenEdge=threshold(vec2(1.45,3.575),1.94);
   float spill=0.;
