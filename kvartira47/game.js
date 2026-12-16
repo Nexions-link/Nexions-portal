@@ -1,7 +1,7 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
 import {makeWorld} from './world.js?v=23';
-import {pad} from './door.js?v=46-windows1';
+import {pad} from './door.js?v=46-field27';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
 import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=radio-room-1';
@@ -327,6 +327,7 @@ function aim(sx=0,sy=0,loose=false){
 function prompt(){
  const next=aim();
  if(focus?.id!==next?.id||focus?.prop!==next?.prop||focus?.number!==next?.number){
+  action.classList.toggle('at-window',!!(player.neighbor&&unit===46&&(next?.id?.startsWith('tulle')||next?.id==='balcony')));
   focus=next;action.hidden=!next;id('reticle').classList.toggle('active',!!next);
  }
  if(next){
@@ -555,12 +556,12 @@ function frame(now){
  const dt=clamp((now-last)*.001,0,.25);last=now;clock+=dt;
  const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
  for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
- if(player.neighbor&&neighbor.tick(reduced.matches?1:dt,player))dirty=true;
+ if(player.neighbor&&neighbor.tick(reduced?1:dt,player))dirty=true;
  if(advanceDoors(states,reduced?1:dt))dirty=true;
  if(advanceTulle(states,dt,reduced))dirty=true;
  const maxRate=id('quality').value==='low'?30:60;
  syncTv();
- const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced.matches&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
+ const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
  if((dirty||animated||(!player.neighbor&&!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
   world.draw(player,clock,states,dirty&&!wallTick,actual,wallSecond);prompt();prevDraw=now;dirty=false;
  }

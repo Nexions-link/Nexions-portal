@@ -26,6 +26,7 @@ export const weatherGLSL=`
   }
   return (1.-smoothstep(.012,.065,abs(f.x-x)))*(1.-smoothstep(.09,.34,abs(f.y-y)));
  }
+ vec3 falling(vec3 col,vec3 v);
  vec3 outside46(vec3 col,vec2 uv,vec3 p){
   float day=climate.x,cloud=meteo.x,mist=meteo.y;
   float skyMask=smoothstep(.57,.69,uv.y);
@@ -40,9 +41,11 @@ export const weatherGLSL=`
   vec3 late=vec3(.179,.239,.361);
   col*=mix(late,vec3(1.),.92*day+.073*climate.y);
   col+=vec3(.09,.044,.02)*climate.y*(1.-cloud*.71)*skyMask;
+  return falling(col,normalize(p-cameraPosition));
+ }
+ vec3 falling(vec3 col,vec3 v){
+  float day=climate.x;
   if(meteo.z+meteo.w>.008){
-   // Ray direction, rather than screen pixels, stays continuous on both backdrop planes.
-   vec3 v=normalize(p-cameraPosition);
    vec2 worldView=vec2(atan(v.z,v.x)*9.,v.y*13.);
    float rain=0.,snow=0.;
    if(meteo.z>.008)rain=precip(worldView,meteo.z,0.,1.)+.46*precip(worldView+vec2(8.82,2.1),meteo.z,0.,.61);
