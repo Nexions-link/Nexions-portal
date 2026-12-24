@@ -57,8 +57,12 @@ export function begin(){
   tone(1523,0,.166,.007,'sine',2366);tone(1840,.194,.177,.006,'sine',1427);
  },14300);
 }
-export function step(stone=false){
+export function step(stone=false,outside=false){
  if(!ct||!enabled)return;
+ if(outside){
+  noise(990+Math.random()*570,.063,.17);noise(3390,.019,.093,false,'bandpass');
+  tone(98,0,.093,.025,'sine',58);return;
+ }
  if(stone){
   noise(765+Math.random()*280,.082,.117);tone(132,.039,.19,.031,'triangle',65);
   tone(109,.121,.24,.011,'triangle',62);tone(92,.195,.22,.006,'sine',58);return;
@@ -68,7 +72,11 @@ export function step(stone=false){
 }
 // The whole radio mix, including notes already in flight, stays in apartment 47.
 export function setRadioScene(player){
- const inside=!!player&&!player.stair&&!player.neighbor;
+ const inside=!!player&&!player.stair&&!player.neighbor&&!player.yard;
+ if(ct&&layers.ambience){
+  layers.ambience.filter.frequency.setTargetAtTime(player?.yard?825:335,ct.currentTime,.18);
+  layers.ambience.v.gain.setTargetAtTime(player?.yard ? .051 : .032,ct.currentTime,.22);
+ }
  if(inside===radioInside)return;
  radioInside=inside;
  if(!ct||!radioBus)return;

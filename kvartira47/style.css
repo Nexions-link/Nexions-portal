@@ -178,3 +178,17 @@ select{max-width:116px;color:var(--gold);padding:4px 0;background:#2c1e14;border
 }
 
 #weather46{margin:-6px 0 15px;font-size:.86rem}#weather46status{display:block;color:#ffefdb}#weather46 a{color:inherit;text-underline-offset:2px}
+
+#yardMap svg{width:100%;height:auto;stroke:none;fill:#332419}
+#yardMap text{font:600 3.14px Manrope,sans-serif;text-anchor:middle}
+#yardMap .option span,#toYard{color:var(--gold)}
+#yardTime{max-width:155px}
+@media(max-height:610px) and (orientation:landscape){
+ #sheet .outside{width:min(100%,680px);padding:16px 26px}
+ #sheet .outside h2{font-size:23px;margin-bottom:5px}
+ #sheet .outside #closeBtn{top:13px}
+ #yardMap:not([hidden]){display:grid;grid-template-columns:1.1fr 1fr;column-gap:14px;align-items:center}
+ #yardMap svg{grid-row:1 / 4;max-height:46vh}
+ #sheet .outside .option{font-size:14px;padding:8px 0}
+ #sheet .outside #ok{margin-top:6px;height:36px}
+}

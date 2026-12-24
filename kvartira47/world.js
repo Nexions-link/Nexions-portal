@@ -1,5 +1,5 @@
 import {windowGlintShader} from './window-glints.js?v=16';
-import {makeStairwell} from './stairwell.js?v=22';
+import {makeStairwell} from './stairwell.js?v=30';
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
 import {circuits,circuitOn,localTime} from './time.js?v=6';
@@ -511,7 +511,15 @@ export async function makeWorld(canvas,progress){
    for(let other of mirrors)other.obj.visible=true;
   }
  }
- let neighbor;
+ let neighbor,yard,buildingYard;
+ function prepareYard(){
+  if(yard)return Promise.resolve(yard);
+  return buildingYard??=import('./yard/scene.js?v=30')
+   .then(m=>m.makeYard(loader,new Map(textures).set('print',stairwell.print),renderer)).then(scene=>yard=scene)
+   .finally(()=>{buildingYard=null});
+ }
+ function releaseYard(){yard?.dispose();yard=null}
+
  function draw(player,t,states,moving=false,actual=localTime(),clockSecond=0){
   if(quality==='auto'&&moving&&t>0){
    const delta=t-lastDraw;
@@ -523,6 +531,9 @@ export async function makeWorld(canvas,progress){
   lastDraw=t;
   camera.position.set(player.x,player.y,player.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+  const far=player.yard?122:38;
+  if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
+  if(player.yard){yard.render(renderer,camera,actual,quality,t,reduced.matches);return}
   if(player.neighbor){neighbor.render(renderer,camera,t,actual,reduced.matches);return}
   if(player.stair){
    setYardSeason(actual.season);
@@ -573,7 +584,7 @@ export async function makeWorld(canvas,progress){
   camera.zoom=value;camera.updateProjectionMatrix();
   for(const m of mirrors)m.prev=-Infinity;
  }
- return {draw,resize,setZoom,prepareStair,setNeighbor(value){neighbor=value},setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
+ return {draw,resize,setZoom,prepareStair,prepareYard,releaseYard,get yard(){return yard},setNeighbor(value){neighbor=value},setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
   propBlocks:(x,z,r)=>moveItems.some(item=>item!==held&&item.p.y<.08&&Math.hypot(x-item.p.x,z-item.p.z)<item.r+r),
   get held(){return held},ratio:()=>ratio};
 }

@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#170e09">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Квартира 47 · Nexions</title>
-  <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и пройдитесь по парадной пятиэтажки в 3D-игре от первого лица.">
+  <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и прогуляйтесь по двору пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=27">
+  <link rel="stylesheet" href="./style.css?v=30">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -68,12 +68,12 @@
      <p><kbd>W A S D</kbd> для ходьбы. Стрелки вверх и вниз для шага, влево и вправо для поворота.</p>
      <p>Зажмите кнопку мыши и потяните для обзора. Щелчок по свободному месту закрепляет курсор в игре.</p>
      <p>Подойдите к предмету и нажмите <kbd>E</kbd> или щёлкните по нему. Чашку или банку можно взять и поставить на свободную поверхность.</p>
-     <p><kbd>Esc</kbd> для паузы. <kbd>M</kbd> открывает план квартиры.</p>
+     <p>Входная дверь на нулевом этаже ведёт во двор. Колесо мыши приближает вид с улицы. <kbd>M</kbd> открывает план, <kbd>Esc</kbd> — паузу.</p>
     </div>
     <div class="touch">
      <p>Ведите пальцем по джойстику слева, чтобы идти. Другой рукой проведите по экрану, чтобы осмотреться.</p>
      <p>Подойдите к предмету и коснитесь его или кнопки с ладонью. Чтобы поставить взятую вещь, наведитесь на свободную поверхность.</p>
-     <p>Разведите два пальца для приближения. Сведите их обратно или нажмите «1×», чтобы вернуть обычный обзор. Коснитесь названия комнаты, чтобы открыть план квартиры.</p>
+     <p>Разведите два пальца для приближения. Сведите их обратно или нажмите «1×», чтобы вернуть обычный обзор. Коснитесь названия места, чтобы открыть план. Через дверь у почтовых ящиков можно выйти во двор.</p>
     </div>
    </div>
    <div id="overview" hidden>
@@ -97,8 +97,32 @@
    </div>
    <div id="levels" hidden>
     <p id="onFloor"></p>
+    <button id="toYard" class="option">Выйти во двор <span>На улицу →</span></button>
     <div id="landings"></div>
     <p class="mapHelp">Нажмите на этаж, чтобы перейти туда.</p>
+   </div>
+   <div id="yardMap" hidden>
+    <svg viewBox="-34 -26 95 52" role="img" aria-label="План двора. Парадная №3 в центре нижнего дома. Справа арка на Садовую.">
+     <rect x="-30.35" y="-20" width="60.7" height="40" fill="#758663"/>
+     <path d="M-23 -12H23V12H-23Z" stroke="#afaa99" stroke-width="4.8" fill="none"/>
+     <ellipse cx="-.65" cy=".8" rx="10" ry="6" fill="#d5b177"/>
+     <path d="M-30.35 -20H30.35M-30.35 20H30.35M-30.35 -18V18M30.35 -18V18" stroke="#a5815c" stroke-width="4"/>
+     <path fill="#958a75" d="M30.35 -20H40.35V20H30.35Z"/>
+     <path fill="#c8bdaa" d="M40.35 -20H57V20H40.35Z"/>
+     <path d="M48.87 -20V20" stroke="#746d61" stroke-width="7.54"/>
+     <path d="M23 0H45" stroke="#ede1cd" stroke-width="3.05"/>
+     <text x="35.35" y="-3" fill="#fff">Арка</text>
+     <text transform="translate(50 -8) rotate(-90)" fill="#fff">Садовая</text>
+     <rect x="53.5" y="-4.5" width="2.5" height="4.2" fill="#345866"/>
+     <text y="1.5">Площадка</text><text y="21" fill="#ffefd5">Парадная №3</text>
+     <path d="M-1.4 18V16.6H1.4V18" fill="#ffd58c"/>
+     <g id="yardHere"><path d="M-1.1 -.9L0 -3.7 1.1 -.9Z" fill="#fff"/><circle r="1.05" fill="#ec9946" stroke="#fff" stroke-width=".4"/></g>
+    </svg>
+    <p class="mapHelp">Дом 12 · Квартиры 41–60<br>Арка справа ведёт на Садовую</p>
+    <button class="option" id="toStair">Вернуться в парадную <span>→</span></button>
+    <div class="option"><label for="yardTime">Вид двора</label><select id="yardTime">
+     <option value="now">Сейчас</option><option value="day">Август · день</option><option value="evening">Август · вечер</option>
+    </select></div>
    </div>
    <div id="photos" hidden>
     <img id="photo" alt="Семейная фотография" width="320" height="320">
@@ -122,6 +146,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=29&amp;radio=1&amp;c41=1&amp;windows46=2"></script>
+<script type="module" src="./game.js?v=30"></script>
 </body>
 </html>

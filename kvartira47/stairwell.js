@@ -140,7 +140,7 @@ export async function makeStairwell(loader,shared,binary){
   if(i<4)glow(i+2,W-.20,H*(i+.5)+2.003,.73,.975);
  }
  glow(1,MID,.88,-.41,1.49);
- return {scene,update(actual,yard,ground,t){
+ return {scene,print:maps.get('print'),update(actual,yard,ground,t){
   circuits.yard.value=yard;circuits.time.value=t;
   circuits.winter.value=+(actual.season==='winter');
   circuits.daylight.value=actual.daylight;circuits.twilight.value=actual.twilight;

@@ -1,15 +1,21 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=23';
+import {makeWorld} from './world.js?v=30';
 import {pad} from './door.js?v=46-hall29';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=radio-room-1';
+import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=30';
 import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
 import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 import {stairSpawn,stairGround,floorSpawn,location as stairName,doorPlan,stairAim,EYE} from './stair-route.js?v=10';
+import {yardSpawn,yardName,yardAim} from './yard/route.js?v=30';
 const playerRadius=.173;
+const fromYard=()=>({...floorSpawn(0),x:1.55,z:-.76,yaw:Math.PI,pitch:-.11});
+const yardView=()=>id('yardTime').value==='now'?actual:{
+ season:'summer',daylight:id('yardTime').value==='day'?1:.14,twilight:id('yardTime').value==='day'?0:.67,
+ autoLights:id('yardTime').value==='evening'
+};
 const $=s=>document.querySelector(s), id=s=>document.getElementById(s);
 const touch=matchMedia('(pointer:coarse),(hover:none),(max-width:560px)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,7 +53,7 @@ const tv=makeTvPlayer({
  update:()=>{world?.setTvSignal(tv.texture,tv.ready);dirty=true},
  onError:()=>toast('Кассета не загрузилась. Выключите телевизор и попробуйте ещё раз.')
 });
-const tvHere=()=>!player.stair&&!player.neighbor&&(current==='Гостиная'||current==='Прихожая');
+const tvHere=()=>!player.stair&&!player.neighbor&&!player.yard&&(current==='Гостиная'||current==='Прихожая');
 const tvMix=()=>({near:tvHere(),level:tvLevel(player.x,player.z,current),audible:sound});
 const syncTv=()=>{const {near,level,audible}=tvMix();tv.sync(active&&!paused&&states.tv,near,level,audible)};
 const changeCassette=(file)=>{
@@ -177,7 +183,7 @@ button.onclick=async()=>{
  view.focus({preventScroll:true});begin();
  world.prepareStair().catch(()=>{}); // Retry at the door if preloading failed.
  last=performance.now();prevDraw=0;requestAnimationFrame(frame);
- tip(touch?'Идите джойстиком, осматривайтесь одним пальцем и приближайте двумя. Нажмите на название комнаты, чтобы открыть план.':'WASD — идти · Зажмите мышь для обзора · E — действие · M — план',6300);
+ tip(touch?'Дверь впереди ведёт во двор. Идите джойстиком, осматривайтесь пальцем. Нажмите на название места, чтобы открыть план.':'Дверь впереди ведёт во двор · WASD — идти · Мышь — обзор · E — действие · M — план',6300);
  if(direct()){id('tip').classList.remove('show');openDialog('lock')}
  setTimeout(()=>{if(active)id('front').hidden=true},570);
 };
@@ -186,7 +192,7 @@ function release(){
  if(document.pointerLockElement)document.exitPointerLock();
 }
 function menu(){
- tv.power(false,tvMix());forgetNeighbor();
+ tv.power(false,tvMix());forgetNeighbor();world.releaseYard();
  closeDialog();active=started=false;quiet();release();setZoom(1);current='';focus=null;action.hidden=true;
  for(let h of Object.values(toasts))clearTimeout(h);toasts={};
  button.disabled=false;$('#enter span').textContent=entryLabel();
@@ -215,14 +221,20 @@ id('previous').onclick=()=>flip(-1);id('next').onclick=()=>flip(1);id('photo').o
 let backToMenu=false;
 function openDialog(kind,back=false){
  if(kind==='overview'&&player.stair)kind='levels';
+ if(kind==='overview'&&player.yard)kind='yardMap';
  if(started&&!active)return;
  if(kind==='lock'||dialog==='lock')keypad.clear();
  id('modalTitle').parentElement.classList.toggle('locked',kind==='lock');
+ id('modalTitle').parentElement.classList.toggle('outside',kind==='yardMap');
  dialog=kind;paused=true;backToMenu=back;release();if(active)audioOn(false);syncTv();
- id('showPlan').textContent=player.stair?'Этажи парадной':'План квартиры';
- id('modalTitle').textContent=({lock:'Квартира №'+unit,pauseMenu:'Пауза',overview:player.neighbor?'План квартиры №'+unit:'План квартиры',levels:'Этажи парадной',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
- for(const item of ['pauseMenu','overview','explain','photos','levels','lock'])id(item).hidden=item!==kind;
- if(kind==='pauseMenu')updateWeatherNote();
+ id('showPlan').textContent=player.yard?'План двора':player.stair?'Этажи парадной':'План квартиры';
+ id('modalTitle').textContent=({lock:'Квартира №'+unit,pauseMenu:'Пауза',overview:player.neighbor?'План квартиры №'+unit:'План квартиры',levels:'Этажи парадной',yardMap:'План двора',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
+ for(const item of ['pauseMenu','overview','explain','photos','levels','yardMap','lock'])id(item).hidden=item!==kind;
+ if(kind==='pauseMenu'){
+  id('resident').textContent=player.yard?current:player.stair?stairName(player):'Квартира '+(player.neighbor?unit:47);
+  updateWeatherNote();
+ }
+ if(kind==='yardMap')id('yardHere').setAttribute('transform','translate('+player.x+' '+player.z+') rotate('+(-player.yaw*180/Math.PI)+')');
  if(kind==='levels')id('onFloor').textContent=stairName(player);
  id('ok').textContent=kind==='lock'?'Отмена':kind==='photos'?(pages===notices?'Закрыть':'Закрыть альбом'):back?'Назад':active?'Продолжить':'Понятно';
  id('sheet').hidden=false;id('ok').focus({preventScroll:true});
@@ -253,7 +265,7 @@ const places={
  'Прихожая':[4.29,5.705,-.018,-.116]
 };
 function visit(room){
- if(player.stair)return;
+ if(player.stair||player.yard)return;
  if(world?.held){closeDialog();toast('Поставьте предмет, прежде чем переходить через план.',2850);return}
  if(player.neighbor){
   const next=neighbor.jump(room);if(!next)return;
@@ -270,8 +282,8 @@ for(const g of document.querySelectorAll('[data-room]')){
  g.onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();visit(g.dataset.room)}};
 }
 function updateRoom(){
- const r=player.stair?stairName(player):player.neighbor?neighbor.at(player.x,player.z):room(player.x,player.z);
- if(r!==current){current=r;id('room').textContent=r;id('roomBtn').setAttribute('aria-label',player.stair?r:'План квартиры');}
+ const r=player.yard?yardName(player):player.stair?stairName(player):player.neighbor?neighbor.at(player.x,player.z):room(player.x,player.z);
+ if(r!==current){current=r;id('room').textContent=r;id('roomBtn').setAttribute('aria-label',player.yard?'План двора':player.stair?r:'План квартиры');}
 }
 const items={
  phone:['Снять трубку','Гудки. На диске всё ещё наклеен наш старый номер.'],
@@ -287,7 +299,7 @@ const items={
  radio:['Включить радио','Приёмник тихонько заиграл.','Выключить радио'],
  tap:['Открыть кран','Из крана бежит прохладная вода.','Закрыть кран'],
  exit:['Выйти в парадную'],returnFlat:['Войти в квартиру №47'],knock:['Постучать в №'],bell:['Позвонить в №'],
- post:['Проверить ящик №47'],notices:['Читать объявления'],cellar:['Проверить дверь подвала'],street:['Прислушаться к двери']
+ post:['Проверить ящик №47'],notices:['Читать объявления'],cellar:['Проверить дверь подвала'],street:['Выйти во двор'],enterStair:['Войти в парадную №3']
 };
 for(const k of circuits)items[k]=['Включить свет','','Выключить свет'];
 items.kitchen=['Включить свет на кухне','','Выключить свет на кухне'];
@@ -303,6 +315,7 @@ function aim(sx=0,sy=0,loose=false){
  if(player.neighbor)return neighbor.pick(world.camera,sx,sy);
  if(world.held)return placementItem;
  const f=Math.tan(world.camera.fov*Math.PI/360)/world.camera.zoom,a=player.yaw,p=player.pitch;
+ if(player.yard)return yardAim(player,sx*f*world.camera.aspect,sy*f);
  if(player.stair)return stairAim(player,sx*f*world.camera.aspect,sy*f);
  const picked=world.pickPortable(sx,sy);
  if(picked)return {id:'portable',prop:picked};
@@ -341,24 +354,39 @@ let crossing=false;
 async function crossTo(destination){
  if(crossing||!active||paused)return;
  if(world.held){toast('Поставьте предмет, прежде чем выходить.');return}
- if(destination.stair&&!player.stair){
+ if(destination.yard||destination.stair&&!player.stair){
+  const place=destination.yard?'двора':'парадной';
   const source=player;
   crossing=true;
-  const timer=setTimeout(()=>{if(player===source&&active&&!paused)toast('Загрузка парадной…',12000)},250);
-  try{await world.prepareStair()}
-  catch{if(player===source&&active)toast('Не удалось загрузить парадную. Попробуйте ещё раз.');return}
+  const timer=setTimeout(()=>{if(player===source&&active&&!paused)toast('Загрузка '+place+'…',12000)},250);
+  try{await (destination.yard?world.prepareYard():world.prepareStair())}
+  catch(e){
+   console.error(e);
+   if(player===source&&active)toast('Не удалось загрузить '+(destination.yard?'двор':'парадную')+'. Попробуйте ещё раз.');
+   return;
+  }
   finally{clearTimeout(timer);crossing=false}
+  if(!active)world.releaseYard();
   if(paused||!active||player!==source||world.held)return;
  }
  if(!!player.neighbor!==!!destination.neighbor||!!player.stair!==!!destination.stair)setZoom(1);
  if(player.neighbor&&!destination.neighbor)forgetNeighbor();
+ if(!destination.stair&&!destination.yard)world.releaseYard();
  enterScene(destination);
  focus=null;action.hidden=true;id('reticle').classList.remove('active');
  id('tip').classList.remove('show');id('toast').classList.remove('show');
  const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
  keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
  dirty=true;effect('doorway');updateRoom();
+ if(player.yard)tip(touch?'Справа арка на Садовую. Коснитесь названия места, чтобы открыть план двора.':'Арка справа ведёт на улицу · M — план двора · Колесо мыши — приближение',4800);
 }
+id('toYard').onclick=()=>{backToMenu=false;closeDialog();crossTo(yardSpawn())};
+id('toStair').onclick=()=>{backToMenu=false;closeDialog();crossTo(fromYard())};
+id('yardTime').onchange=()=>{dirty=true};
+view.addEventListener('wheel',e=>{
+ if(!active||paused||!player.yard)return;
+ e.preventDefault();setZoom(clamp(world.camera.zoom*Math.exp(-.0018*e.deltaY*(e.deltaMode?18:1)),1,3));
+},{passive:false});
 id('leaveFlat').onclick=()=>{backToMenu=false;closeDialog();crossTo(player.neighbor?landing():stairSpawn())};
 for(let floor=5;floor>=0;--floor){
  const btn=document.createElement('button'),info=document.createElement('span');
@@ -405,7 +433,8 @@ function act(item=focus,sx=0,sy=0){
  }
  if(k==='post'){effect(k);toast('В ящике №47 свежая газета и квитанция за телефон.');return}
  if(k==='cellar'){effect(k);toast('Подвал заперт. Ключ у дворника.');return}
- if(k==='street'){effect(k);toast('Со двора доносится гул проезжающей машины.');return}
+ if(k==='street'){crossTo(yardSpawn());return}
+ if(k==='enterStair'){crossTo(fromYard());return}
  const [label,message,switchOff]=items[k];
  if(k==='album'||k==='notices'){
   pages=k==='album'?memories:notices;id('photos').classList.toggle('board',pages===notices);
@@ -495,7 +524,7 @@ document.addEventListener('keydown',e=>{
  if(dialog==='lock'&&(/^[0-9]$/.test(e.key)||['Delete','Backspace'].includes(e.key))){
   e.preventDefault();if(!e.repeat)keypad.press(e.key);return
  }
- if(dialog){if(dialog==='photos'&&e.code.startsWith('Arrow'))flip(e.code==='ArrowLeft'?-1:1);if(e.code==='KeyM'&&(dialog==='overview'||dialog==='levels'))closeDialog();return}
+ if(dialog){if(dialog==='photos'&&e.code.startsWith('Arrow'))flip(e.code==='ArrowLeft'?-1:1);if(e.code==='KeyM'&&(dialog==='overview'||dialog==='levels'||dialog==='yardMap'))closeDialog();return}
  if(e.code==='KeyM'){openDialog('overview');return}
  if(e.code==='KeyE'&&!e.repeat){act();return}
  if(e.code==='KeyP'&&!e.repeat){openDialog('pauseMenu');return}
@@ -510,6 +539,7 @@ view.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active){openD
 view.addEventListener('webglcontextrestored',()=>{id('resident').textContent='Квартира '+(player.neighbor?unit:47);dirty=true});
 function canStand(x,z){
  const r=playerRadius;
+ if(player.yard)return world.yard.free(x,z,r);
  if(player.neighbor)return neighbor.free(x,z,r);
  if(world.propBlocks(x,z,r))return false;
  if(blockedByDoor(x,z,r,states))return false;
@@ -525,7 +555,7 @@ function move(dt){
  if(a)turn(a*dt*1.86,0);
  const x=key('KeyD')-key('KeyA')+dx;
  const z=key('KeyS')-key('KeyW')-key('ArrowUp')+key('ArrowDown')+dz;
- const len=Math.hypot(x,z),pace=key('ShiftLeft')?2.45:1.58;
+ const len=Math.hypot(x,z),pace=player.yard?(key('ShiftLeft')?4.2:2.16):key('ShiftLeft')?2.45:1.58;
  let distance=0;
  if(len>.075){
   const f=dt*pace/Math.max(1,len),sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
@@ -542,11 +572,12 @@ function move(dt){
   }
   distance=Math.hypot(player.x-px,player.z-pz);
   dirty=true;walk+=distance;foot+=distance;
-  if(foot>.632){step(player.stair);foot%=.632}
+  if(foot>.632){step(player.stair,player.yard);foot%=.632}
   updateRoom();
  }
+ if(player.yard)player.ground=world.yard.height(player.x,player.z);
  const height=(player.ground??0)+EYE+((distance>0&&!reduced)?.017*Math.sin(walk*9.94):0);
- const y=player.stair&&!reduced&&Math.abs(player.y-height)>.001?
+ const y=(player.stair||player.yard)&&!reduced&&Math.abs(player.y-height)>.001?
    player.y+(height-player.y)*(1-Math.exp(-dt*17)):height;
  if(Math.abs(y-player.y)>.0005){player.y=y;dirty=true}
 }
@@ -555,6 +586,7 @@ function frame(now){
  requestAnimationFrame(frame);if(paused)return;
  const dt=clamp((now-last)*.001,0,.25);last=now;clock+=dt;
  const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
+ const moving=player.yard&&(Math.abs(dx)+Math.abs(dz)>.075||keySet.size>0);
  for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
  if(player.neighbor&&neighbor.tick(reduced?1:dt,player))dirty=true;
  if(advanceDoors(states,reduced?1:dt))dirty=true;
@@ -562,8 +594,10 @@ function frame(now){
  const maxRate=id('quality').value==='low'?30:60;
  syncTv();
  const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
- if((dirty||animated||(!player.neighbor&&!reduced&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
-  world.draw(player,clock,states,dirty&&!wallTick,actual,wallSecond);prompt();prevDraw=now;dirty=false;
+ const outside=player.yard?yardView():actual;
+ const idleAnimation=!player.neighbor&&!reduced&&(!player.yard||outside.season==='winter');
+ if((dirty||animated||(idleAnimation&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
+  world.draw(player,clock,states,moving||dirty&&!wallTick,outside,wallSecond);prompt();prevDraw=now;dirty=false;
  }
 }
 
