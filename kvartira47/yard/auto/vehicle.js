@@ -1,5 +1,5 @@
 import {buildCar} from './model.js';
-import {advance,blocks,boarding,byDoor,clamp,courtClear,driverView,operate,parked,point} from './drive.js';
+import {advance,blocks,boarding,byDoor,clamp,courtClear,driverView,operate,parked,point} from './drive.js?v=33';
 import {motorSound,carEffect} from '../../sound.js?v=32';
 
 const $=name=>document.getElementById(name);
@@ -30,7 +30,7 @@ export function vehicle(scene,route){
  const s=parked(),car=buildCar(scene),look={yaw:0,pitch:-.283};
  const panel=$('carPanel'),ui=$('carUI'),held=new Map();
  const fx=carEffect;
- let passage=null,notice=0,changed=true,resetZoom,abort;
+ let passage=null,notice=0,changed=true,resetZoom,abort,stalled=0,lastWarning=-10;
  const active=()=>!!passage||s.seated;
  function note(msg,ms=1600){
   if(!ui.hidden){text($('carNote'),msg);notice=ms/1000;$('carNote').hidden=false}
@@ -101,11 +101,19 @@ export function vehicle(scene,route){
    if(el)act(el.dataset.car);
    else if(e.target===panel)toggle(false);
   },opts);
+  // Safari can start its text loupe on a long press even with pointer capture.
+  // Suppress native gestures only on the four continuous controls.
+  const prevent=e=>{if(e.cancelable)e.preventDefault()};
   for(const b of ui.querySelectorAll('[data-pedal]')){
+   for(const type of ['touchstart','touchmove','selectstart','contextmenu','dragstart'])
+    b.addEventListener(type,prevent,{...opts,passive:false});
    b.addEventListener('pointerdown',e=>{
     e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,b.dataset.pedal);b.classList.add('pushed');
    },opts);
-   const up=e=>{held.delete(e.pointerId);b.classList.remove('pushed')};
+   const up=e=>{
+    held.delete(e.pointerId);
+    if(![...held.values()].includes(b.dataset.pedal))b.classList.remove('pushed');
+   };
    for(const k of ['pointercancel','pointerup','lostpointercapture'])b.addEventListener(k,up,opts);
   }
  }
@@ -148,13 +156,19 @@ export function vehicle(scene,route){
   const down=(code,arrow,pedal)=>keys.has(code)||keys.has(arrow)||[...held.values()].includes(pedal);
   const input=panel.hidden?{steer:+down('KeyD','ArrowRight','right')-down('KeyA','ArrowLeft','left'),
    throttle:+down('KeyW','ArrowUp','gas'),stop:down('KeyS','ArrowDown','stop')}:{steer:0,throttle:0,stop:true};
-  const starting=!!s.crank,blink=s.flash,stuck=s.blocked,prev=s.speed;
+  const starting=!!s.crank,blink=s.flash,prev=s.speed;
   const moving=(!reduced&&s.engine)||Math.abs(s.rpm-(s.engine?868:0))>8||input.throttle||
    s.wipers||s.phase||s.crank||s.steer||input.steer||s.speed||
    s.lid!==+s.glove||s.window!==+s.open||changed;
   advance(s,dt,input,route.obstacles,fx);
   if(starting&&!s.crank){values();if(s.brake&&panel.hidden)note('Мотор работает. Снимите ручник.',2100)}
-  if(!stuck&&s.blocked)note('Край проезда · смените направление');
+  if(s.blocked&&input.throttle){
+   if(stalled<.55&&stalled+dt>=.55&&t-lastWarning>8){
+    note(s.reverse?'Попробуйте проехать вперёд':'Попробуйте сдать назад',1250);
+    lastWarning=t;
+   }
+   stalled+=dt;
+  }else stalled=0;
   if(!prev&&input.throttle&&(s.brake||!s.engine)&&notice<=0)note(s.engine?'Снимите ручник':'Сначала заведите машину');
   notice-=dt;if(notice<=0)$('carNote').hidden=true;
   text($('carSpeed'),Math.round(Math.abs(s.speed)*3.6)+' км/ч');

@@ -1,7 +1,9 @@
 import {court} from '../court.js';
+import {home,roadEdge,avenue} from '../road.js';
+import {X,STREET} from '../route.js?v=33';
 
 // A low-speed bicycle model. Local -Z is forwards, +X is the passenger side.
-export const parking={x:-5.94,z:10.74,yaw:Math.PI/2+.018};
+export const parking=home;
 export const wheelbase=2.44;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const mix=(a,b,t)=>a+(b-a)*t;
@@ -24,12 +26,13 @@ export function byDoor(s,p){
  return u<-.74&&u>-2.73&&v>-1.32&&v<1.41;
 }
 
-// Test the full rotated car rectangle against both edges of the ring road and
-// every solid on it. No clipping through parked cars, curbs or the sandpit.
-export function fits(s,obstacles){
+// The sill and bumpers may overhang a kerb. Solid objects still collide
+// with the whole body, including when turning between the arch walls.
+const walls=[-1,1].map(side=>({x:(X+STREET)/2,z:side*(10+avenue.throat-.04),
+ w:(STREET-X)/2+.21,d:10,c:1,s:0,range:12}));
+function bodyHit(s,obstacles){
  const c=Math.cos(s.yaw),a=Math.sin(s.yaw),w=.866,d=2.144;
  const dx=w*Math.abs(c)+d*Math.abs(a),dz=w*Math.abs(a)+d*Math.abs(c);
- if(Math.abs(s.x)+dx>25.36||Math.abs(s.z)+dz>14.36)return false;
  function overlaps(b){
   const x=b.x-s.x,z=b.z-s.z;
   if(Math.abs(x)>dx+b.range||Math.abs(z)>dz+b.range)return false;
@@ -37,12 +40,49 @@ export function fits(s,obstacles){
   return Math.abs(x*c-z*a)<w+b.w*dot+b.d*cross&&Math.abs(x*a+z*c)<d+b.w*cross+b.d*dot&&
    Math.abs(x*b.c-z*b.s)<b.w+w*dot+d*cross&&Math.abs(x*b.s+z*b.c)<b.d+w*cross+d*dot;
  }
- return !overlaps({x:0,z:0,c:1,s:0,w:20.64,d:9.64,range:25})&&!obstacles.some(overlaps);
+ return walls.some(overlaps)||obstacles.some(overlaps);
+}
+function kerb(s){
+ const a=Math.sin(s.yaw),c=Math.cos(s.yaw);
+ let worst=null;
+ for(const u of [-.68,.68])for(const v of [-wheelbase/2,wheelbase/2]){
+  const x=s.x+u*c+v*a,z=s.z-u*a+v*c;
+  const d=roadEdge(x,z);
+  if(d>0&&(!worst||d>worst.d))worst={x,z,d};
+ }
+ return worst;
+}
+export function fits(s,obstacles){
+ return !kerb(s)&&!bodyHit(s,obstacles);
+}
+// With a shallow approach the tyre follows the kerb. Resolve only this
+// step's penetration, never pull the car across grass or through a solid.
+function followKerb(next,contact,travel){
+ const {x,z}=contact;
+ const nx=roadEdge(x+.01,z)-roadEdge(x-.01,z);
+ const nz=roadEdge(x,z+.01)-roadEdge(x,z-.01);
+ const normal=Math.atan2(nx,nz);
+ const incidence=-Math.cos(next.yaw-normal)*Math.sign(travel);
+ if(incidence>.58)return false;
+ const turn=angle(normal+Math.PI/2-next.yaw);
+ const error=Math.abs(turn)>Math.PI/2?angle(turn+Math.PI):turn;
+ const limit=Math.abs(travel)*.34;
+ next.yaw+=clamp(error,-limit,limit);
+ let budget=Math.abs(travel)*2+.005;
+ for(let i=0;i<4;i++){
+  const hit=kerb(next);
+  if(!hit)return true;
+  const amount=hit.d+.002;
+  if(amount>budget)return false;
+  budget-=amount;
+  next.x-=Math.sin(normal)*amount;next.z-=Math.cos(normal)*amount;
+ }
+ return !kerb(next);
 }
 // Driving across the chalk is fine. Check for a parked car before jumping.
 const chalk={x:court.x,z:court.z,c:Math.cos(court.yaw),s:Math.sin(court.yaw),
  w:court.width/2,d:court.depth/2,range:Math.hypot(court.width,court.depth)/2};
-export const courtClear=s=>fits(s,[chalk]);
+export const courtClear=s=>!bodyHit(s,[chalk]);
 export function parked(){
  return {...parking,seated:false,door:0,lid:0,glove:false,window:0,open:false,crank:0,
   rpm:0,engine:false,steer:0,brake:true,speed:0,travel:0,travelled:0,reverse:false,blocked:false,
@@ -103,7 +143,9 @@ export function advance(s,dt,input,obstacles,fx){
  const flash=!!(s.hazard||s.turn)&&s.blinkTime<.373;
  if(flash!==s.flash)fx(flash?'tick':'tock');
  s.flash=flash;
- s.steer=approach(s.steer,clamp(steer,-1,1),dt*(steer?2.25:3.1));
+ // Full lock for parking, gentler steering when holding a button at speed.
+ const lock=1-.29*Math.min(1,Math.abs(s.speed)/4.72);
+ s.steer=approach(s.steer,clamp(steer,-1,1)*lock,dt*(steer?2.25:3.1));
  const gas=throttle&&s.engine&&!stop;
  const rpm=s.engine?868+Math.min(3440,Math.abs(s.speed)*402+(gas?throttle*(s.brake?3210:970):0)):s.crank?325:0;
  s.rpm=mix(s.rpm,rpm,1-Math.exp(-dt*6.8));
@@ -115,10 +157,12 @@ export function advance(s,dt,input,obstacles,fx){
  const axle=point(s,0,wheelbase*.5);
  const next={yaw,x:axle.x-travel*Math.sin(s.yaw)-wheelbase*.5*Math.sin(yaw),
   z:axle.z-travel*Math.cos(s.yaw)-wheelbase*.5*Math.cos(yaw)};
- if(!fits(next,obstacles)){
+ const contact=kerb(next);
+ if((contact&&!followKerb(next,contact,travel))||bodyHit(next,obstacles)){
   if(!s.blocked)fx('bump');
   s.speed=0;s.blocked=true;return;
  }
+ if(contact)speed=clamp(speed,-2.1,2.8);
  Object.assign(s,next);s.blocked=false;s.speed=speed;s.travel+=travel;s.travelled+=Math.abs(travel);
 }
 

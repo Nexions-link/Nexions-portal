@@ -1,6 +1,7 @@
-import {X,BAY} from './route.js?v=31';
+import {X,BAY} from './route.js?v=33';
+import {avenue as road} from './road.js';
 import {random} from './mesh.js';
-import {lamp} from './street.js?v=31';
+import {lamp} from './street.js?v=33';
 
 // The stairwell's VHS poster directs the player through this passage.
 function passage(b){
@@ -59,6 +60,15 @@ export function avenue(b,glows){
  b.at(54.767,-2.412,-Math.PI/2,()=>shop(b,r));
  for(const a of [-1,1]){
   b.at(44.15,8*a,0,()=>lamp(b,glows));
+  // The playable section ends at visible striped roadworks trestles.
+  for(const side of [-1,1])b.at(road.x+1.87*side,a*road.end,0,()=>{
+   for(const x of [-1.32,1.32]){
+    b.box(x,.069,0,.16,.12,.68,0x504137,'paint');
+    b.box(x,.496,0,.099,.948,.103,0x76533a,'paint');
+   }
+   for(let j=-4;j<=4;j++)b.box(j*.41,.811,0,.41,.265,.125,j%2?0xe7debf:0xb44028,'paint');
+   b.block(0,0,3.71,.43);b.contact(0,0,4.07,.74,.46);
+  });
   for(let i=-23;i<23;i++){
    const x=48.87+3.77*a;
    if(a<0&&Math.abs(i+.5)<2)continue;

@@ -1,4 +1,5 @@
 import {atCourt} from './court.js';
+import {roadEdge} from './road.js';
 
 // Metres. The front of each building points along its local positive Z.
 export const X=30.35,Z=20,BAY=3.05,DOOR=Z-.32;
@@ -46,12 +47,10 @@ export function createRoute(){
   },
   height(x,z){
    if(porches.some(b=>overlaps(b,x,z,.001)))return .13;
-   if((x>25.32&&Math.abs(z)<1.57)||(x>45.1&&x<52.64))return 0;
    return onDrive(x,z)?0:.056;
   }
  };
 }
 export function onDrive(x,z){
- const dx=Math.abs(x)-23,dz=Math.abs(z)-12;
- return Math.max(dx,dz)<2.4&&Math.max(dx,dz)>-2.4;
+ return roadEdge(x,z)<=0;
 }

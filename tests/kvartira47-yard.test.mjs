@@ -47,7 +47,7 @@ test('continuous walk from home to the playground, through the arch and across t
 });
 test('boundaries, cars, play equipment, shop and arch walls are solid',()=>{
  for(const [x,z] of [[0,Z],[0,-Z],[-X,0],[X,2],[X+4,1.37],[57.1,0],[0,19.6],
-  [-5.94,10.74],[6.76,13.21],[3.16,-.4],[-4.73,.63],[3.58,4.29],[-1.28,-3.89],[54.7,-2.41]]){
+  [-5.94,9.73],[6.85,16.2],[3.16,-.4],[-4.73,.63],[3.58,4.29],[-1.28,-3.89],[54.7,-2.41]]){
   assert.equal(free(x,z),false,`unexpected gap at ${x}, ${z}`);
  }
 });

@@ -1,15 +1,15 @@
-import {vehicle} from './auto/vehicle.js';
+import {vehicle} from './auto/vehicle.js?v=33';
 import {playHopscotch} from './hopscotch.js';
 import * as T from '../vendor/three.js';
-import {createRoute,X,STREET,BAY} from './route.js?v=32';
+import {createRoute,X,STREET,BAY} from './route.js?v=33';
 import {builder,random} from './mesh.js';
-import {makeLight} from './light.js?v=32';
+import {makeLight} from './light.js?v=33';
 import {textures} from './maps.js?v=31';
 import {houses} from './houses.js?v=31';
-import {playground,street} from './street.js?v=31';
-import {avenue} from './avenue.js?v=31';
-import {cars} from './cars.js?v=32';
-import {plants} from './plants.js';
+import {playground,street} from './street.js?v=33';
+import {avenue} from './avenue.js?v=33';
+import {cars} from './cars.js?v=33';
+import {plants} from './plants.js?v=33';
 
 const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 function halos(scene,glows){

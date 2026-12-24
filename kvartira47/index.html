@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и прогуляйтесь по двору пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=32">
+  <link rel="stylesheet" href="./style.css?v=33">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -45,8 +45,8 @@
   </div>
   <div id="carNote" role="status" hidden></div>
   <div class="carPedals carTurn">
-   <button data-pedal="left" aria-label="Руль влево">‹</button>
-   <button data-pedal="right" aria-label="Руль вправо">›</button>
+   <button type="button" data-pedal="left" aria-label="Руль влево"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 4-7 8 7 8"/></svg></button>
+   <button type="button" data-pedal="right" aria-label="Руль вправо"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 4 7 8-7 8"/></svg></button>
   </div>
   <div id="carBar">
    <button id="carStart" data-car="engine">Завести</button>
@@ -162,7 +162,7 @@
    <div id="yardMap" hidden>
     <svg viewBox="-34 -26 95 52" role="img" aria-label="План двора. Парадная №3 в центре нижнего дома. Справа арка на Садовую.">
      <rect x="-30.35" y="-20" width="60.7" height="40" fill="#758663"/>
-     <path d="M-23 -12H23V12H-23Z" stroke="#afaa99" stroke-width="4.8" fill="none"/>
+     <rect id="yardLane" stroke="#afaa99" fill="none"/>
      <ellipse cx="-.65" cy=".8" rx="10" ry="6" fill="#d5b177"/>
      <path d="M-30.35 -20H30.35M-30.35 20H30.35M-30.35 -18V18M30.35 -18V18" stroke="#a5815c" stroke-width="4"/>
      <path fill="#958a75" d="M30.35 -20H40.35V20H30.35Z"/>
@@ -174,12 +174,13 @@
      <rect x="53.5" y="-4.5" width="2.5" height="4.2" fill="#345866"/>
      <text y="1.5">Площадка</text><text y="21" fill="#ffefd5">Парадная №3</text>
      <path d="M-1.4 18V16.6H1.4V18" fill="#ffd58c"/>
+     <g id="yardParking" stroke="#fff1ca" stroke-width=".26"></g>
      <g id="yardCar"><rect x="-.95" y="-2.13" width="1.9" height="4.26" fill="#a33020" rx=".54"/><rect x="-.72" y="-.88" width="1.44" height=".46" fill="#f5d8bd"/></g>
      <path transform="translate(2.67 12.24) rotate(15)" d="M-.7 2v-4h1.4v4zM-1.42 .7h2.84V-.7h-2.84z" fill="#fff3c9" stroke="#674a34" stroke-width=".28"/>
      <text x="13.2" y="13.18">Классики</text>
      <g id="yardHere"><path d="M-1.1 -.9L0 -3.7 1.1 -.9Z" fill="#fff"/><circle r="1.05" fill="#ec9946" stroke="#fff" stroke-width=".4"/></g>
     </svg>
-    <p class="mapHelp">Дом 12 · Квартиры 41–60<br>Красная машина — ВАЗ-2106<br>Арка справа ведёт на Садовую</p>
+    <p class="mapHelp">Дом 12 · Квартиры 41–60<br>Красная машина — ВАЗ-2106<br>Голубым отмечены свободные места</p>
     <button class="option" id="toStair">Вернуться в парадную <span>→</span></button>
     <div class="option"><label for="yardTime">Вид двора</label><select id="yardTime">
      <option value="now">Сейчас</option><option value="day">Август · день</option><option value="evening">Август · вечер</option>
@@ -207,6 +208,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=32"></script>
+<script type="module" src="./game.js?v=33"></script>
 </body>
 </html>

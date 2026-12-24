@@ -1,6 +1,6 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=32';
+import {makeWorld} from './world.js?v=33';
 import {pad} from './door.js?v=46-hall29';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
@@ -9,7 +9,8 @@ import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
 import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 import {stairSpawn,stairGround,floorSpawn,location as stairName,doorPlan,stairAim,EYE} from './stair-route.js?v=10';
-import {yardSpawn,yardName,yardAim} from './yard/route.js?v=32';
+import {yardSpawn,yardName,yardAim} from './yard/route.js?v=33';
+import {ring,stalls} from './yard/road.js';
 const playerRadius=.173;
 const fromYard=()=>({...floorSpawn(0),x:1.55,z:-.76,yaw:Math.PI,pitch:-.11});
 const yardView=()=>id('yardTime').value==='now'?actual:{
@@ -221,6 +222,15 @@ function showPhoto(){
 function flip(direction){pageIndex=(pageIndex+direction+pages.length)%pages.length;showPhoto()}
 id('previous').onclick=()=>flip(-1);id('next').onclick=()=>flip(1);id('photo').onclick=()=>flip(1);
 let backToMenu=false;
+// Parking bays on the floor plan follow the world layout, even after a drive.
+const lane=id('yardLane'),spaces=id('yardParking');
+const halfX=ring.cx+ring.radius,halfZ=ring.cz+ring.radius;
+for(const [k,n] of Object.entries({x:-halfX,y:-halfZ,width:2*halfX,height:2*halfZ,rx:ring.radius,'stroke-width':2*ring.half}))lane.setAttribute(k,n);
+for(const {x,z,w,d} of stalls){
+ const space=document.createElementNS('http://www.w3.org/2000/svg','rect');
+ for(const [k,n] of Object.entries({x:x-w/2,y:z-d/2,width:w,height:d}))space.setAttribute(k,n);
+ spaces.appendChild(space);
+}
 function openDialog(kind,back=false){
  if(kind==='overview'&&player.stair)kind='levels';
  if(kind==='overview'&&player.yard)kind='yardMap';
@@ -238,6 +248,10 @@ function openDialog(kind,back=false){
   updateWeatherNote();
  }
  if(kind==='yardMap'){
+  stalls.forEach(({x,z,w,d},i)=>{
+   const clear=[-1.4,0,1.4].every(t=>world.yard.free(x+(w>d?t:0),z+(d>w?t:0),.7));
+   spaces.children[i].setAttribute('fill',clear?'#88e6f1':'#655f56');
+  });
   for(const [marker,p] of [['yardHere',player],['yardCar',car().state]]){
    id(marker).setAttribute('transform','translate('+p.x+' '+p.z+') rotate('+(-p.yaw*180/Math.PI)+')');
   }

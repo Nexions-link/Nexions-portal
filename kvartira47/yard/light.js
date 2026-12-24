@@ -1,4 +1,5 @@
 import {court} from './court.js';
+import {roadShader} from './road.js';
 import * as T from '../vendor/three.js';
 
 // This scene, like the flat and stairs, works in display-referred colours.
@@ -58,7 +59,7 @@ const lighting=`
   return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),soft*.25,.48);
  }
  float lamps(vec3 p){
-  vec2 road=abs(p.xz)-vec2(14.,8.55);
+  vec2 road=abs(p.xz)-vec2(14.,7.82);
   float lamps=1.-smoothstep(.2,8.66,length(road));
   vec2 entry=vec2(abs(mod(p.x+10.675,21.35)-10.675),abs(p.z)-18.75);
   vec2 side=abs(p.xz)-vec2(29.1,9.15);
@@ -196,8 +197,7 @@ const ground=`
  uniform sampler2D asphalt,grass,dirt,sand;
  void main(){
   vec2 p=pos.xz,q=abs(p);
-  vec2 edge=q-vec2(23.,12.);
-  float drive=abs(max(edge.x,edge.y));
+  ${roadShader}
   float h=texture2D(grain,p*.107).r;
   float h2=texture2D(grain,p*.68).g;
   float rough=h*.88+h2*.67-.65;
@@ -209,7 +209,7 @@ const ground=`
   float cut=1.-smoothstep(.31,1.18,trail+rough*.97);
   float walk=max(smoothstep(18.55,18.71,q.y+rough*.13),smoothstep(28.9,29.04,q.x+rough*.13));
   walk=max(walk,(1.-smoothstep(1.06,1.24,paths+rough*.13))*smoothstep(13.8,14.45,max(q.y,q.x-11.)));
-  float road=1.-smoothstep(2.37,2.43,drive);
+  float road=1.-smoothstep(-.03,.03,curbDist);
   vec3 turf=texture2D(grass,p*.284).rgb*vec3(.94,1.077,.879);
   turf*=mix(vec3(1.),vec3(1.22,.85,.62),fall);
   vec3 dust=texture2D(dirt,p*.478).rgb*vec3(.92,.875,.817);
@@ -219,12 +219,12 @@ const ground=`
   vec3 tar=texture2D(asphalt,broken).rgb;
   tar=mix(tar,texture2D(asphalt,p.yx*.159).rgb,smoothstep(.27,.62,h)*.67);
   vec3 paving=tar;
-  tar=mix(tar,dust,.64*smoothstep(1.47,2.51,drive+rough));
+  tar=mix(tar,dust,.64*smoothstep(-.88,.11,curbDist+rough));
   earth=mix(earth,tar*1.1+.094,walk);
   vec3 col=mix(earth,tar,road)*(.854+.36*h+.19*rough);
   if(winter>.5){
    vec3 ice=texture2D(snow,p*.271).rgb*vec3(1.146,1.17,1.19);
-   float track=1.-smoothstep(.08,.41,abs(abs(max(edge.x,edge.y))-.68)+rough*.53);
+   float track=1.-smoothstep(.08,.41,abs(abs(offset)-.68)+rough*.53);
    float layer=1.-max(.43*cut+.32*walk,road*(.35+.47*track))+.67*rough;
    // A patch of asphalt swept clear for the chalk game.
    vec2 local=p-vec2(${court.x},${court.z});
@@ -235,7 +235,7 @@ const ground=`
   }
   float ao=texture2D(occlusion,(p-vec2(16.,0.))/vec2(96.,-44.)+.5).r;
   ao*=.68+.32*smoothstep(.0,1.65,min(abs(30.35-q.x),20.-q.y));
-  ao*=.82+.18*smoothstep(0.,.22,abs(drive-2.4));
+  ao*=.82+.18*smoothstep(0.,.22,abs(curbDist));
   if(p.x>25.3){
    float ramp=1.-smoothstep(1.43,1.67,abs(p.y));
    float sidewalk=smoothstep(40.18,40.44,p.x);

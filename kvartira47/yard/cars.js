@@ -1,17 +1,18 @@
 import {sign} from './maps.js?v=31';
 import {scale} from './mesh.js';
+import {home,stalls} from './road.js';
 const trim=0x151617,chrome=0x8a8980,glass=0x223036;
 const halfTurn=Math.PI/2;
-// Dimensions for a small rear-drive saloon. Local +Z is the bonnet.
+// Static cars face local +Z. Leave two of the eight outer spaces free.
 const parking=[
- [-5.94,10.74,halfTurn+.018,0x943628],
- [6.76,13.21,-halfTurn+.046,0xc3bc97],
- [-16.991,13.139,-halfTurn-.037,0x336155],
- [18.15,-10.77,-halfTurn-.026,0x4a7288],
- [4.77,-13.265,halfTurn+.072,0x994f21],
- [-24.274,-3.35,-.036,0xdacfb9],
- [24.213,5.18,Math.PI+.036,0x52615f],
- [46.25,-11.9,0,0xa6afa4], [51.51,13.1,Math.PI,0x803a22]
+ [0,home.yaw+Math.PI,0x943628],
+ [1,-halfTurn+.036,0xc3bc97],
+ [4,-halfTurn-.037,0x336155],
+ [8,-halfTurn-.026,0x4a7288],
+ [5,halfTurn+.043,0x994f21],
+ [6,halfTurn-.036,0xdacfb9],
+ [2,-halfTurn+.036,0x52615f],
+ [9,0,0xa6afa4],[10,Math.PI,0x803a22]
 ];
 function wheel(b,s,z,hub){
  const axis=(x,y=.307,dz=0)=>[s*x,y,z+dz];
@@ -127,6 +128,10 @@ function car(b,color,id){
  b.block(0,0,1.698,4.17);
 }
 export function cars(b,hasDriver=false){
- parking.forEach(([x,z,yaw,c],id)=>(!hasDriver||id!==0)&&b.at(x,z,yaw,()=>car(b,c,id)));
+ parking.forEach(([spot,yaw,c],id)=>{
+  if(hasDriver&&id===0)return;
+  const {x,z}=stalls[spot];
+  b.at(x,z,yaw,()=>car(b,c,id));
+ });
  b.flush();
 }

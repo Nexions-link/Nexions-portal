@@ -1,4 +1,5 @@
 import {court} from './court.js';
+import {avenue,bay,innerZ,outerZ,recess,ring,stalls} from './road.js';
 import {random,scale} from './mesh.js';
 import {sign} from './maps.js?v=31';
 const red=0xb64627,ochre=0xe1ae4d,blue=0x367781,green=0x3b7057,steel=0x6f7976;
@@ -119,13 +120,50 @@ export function lamp(b,glows){
  glows.push([...b.point(1.199,0),5.97,4.43]);
  b.block(0,0,.258,.258);b.contact(0,0,.893,.86);
 }
-function curb(b,length,r){
- const n=Math.ceil(length);
- for(let j=0;j<n;j++){
-  const x=((j+.5)/n-.5)*length;
-  if(Math.abs(x)<1.04&&length>40||length===28.8&&Math.abs(x)<1.55)continue;
-  b.box(x,.045+r()*.014,0,length/n-.009,.095,.127,scale(0xc1b59e,.89+r()*.11),'concrete');
+function kerbs(b,r){
+ const {cx,cz,radius,half}=ring;
+ function line(x,z,u,v){
+  const length=Math.hypot(u-x,v-z),n=Math.ceil(length);
+  b.at((x+u)/2,(z+v)/2,Math.atan2(z-v,u-x),()=>{
+   for(let i=0;i<n;i++)b.box(((i+.5)/n-.5)*length,.044+r()*.012,0,length/n-.008,.095,.126,scale(0xc1b59e,.89+r()*.11),'concrete');
+  });
  }
+ function edge(sx,sz,base,slot){
+  const pts=[[1.17,base]];
+  if(slot){
+   const {start,end,taper,depth}=slot;
+   pts.push([start-taper,base],[start,base+depth],[end,base+depth],[end+taper,base]);
+  }
+  pts.push([cx,base]);
+  for(let i=1;i<pts.length;i++){
+   const [x,z]=pts[i-1],[u,v]=pts[i];
+   line(sx*x,sz*z,sx*u,sz*v);
+  }
+ }
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  edge(sx,sz,outerZ,{start:bay.x-bay.length,end:bay.x+bay.length,taper:bay.taper,depth:bay.depth});
+  edge(sx,sz,innerZ,sx<0&&sz>0?{start:-recess.x-recess.half,end:-recess.x+recess.half,
+   taper:recess.taper,depth:-recess.depth}:null);
+  for(const rad of [radius-half,radius+half]){
+   const n=Math.ceil(rad*Math.PI/1.85);
+   let x=sx*(cx+rad),z=sz*cz;
+   line(x,sx>0&&rad>radius?sz*avenue.throat:0,x,z);
+   for(let j=1;j<=n;j++){
+    const a=j*Math.PI/(2*n),u=sx*(cx+rad*Math.cos(a)),v=sz*(cz+rad*Math.sin(a));
+    line(x,z,u,v);x=u;z=v;
+   }
+  }
+ }
+}
+function markSpaces(b,r){
+ // Worn corner markings and crossbars. Leave the entrances to the bays flush.
+ for(const {x,z,w,d} of stalls)b.at(x,z,d>w?Math.PI/2:0,()=>{
+  const l=Math.max(w,d)/2-.062,h=Math.min(w,d)/2-.13;
+  for(const a of [-1,1]){
+   b.flat(l*a,.011,0,.092,2*h,scale(0xf8eac5,.83+.14*r()),'paint');
+   for(const k of [-1,1])b.flat((l-.32)*a,.011,h*k,.72,.088,0xe9dfc6,'paint');
+  }
+ });
 }
 function lineDryer(b){
  for(let side of [-1,1]){
@@ -148,11 +186,10 @@ export function street(b,glows){
  const r=random(8295);
  b.flat(16,.002,0,96,100,0xffffff,'ground');
  b.at(court.x,court.z,court.yaw,()=>b.flat(0,court.y,0,court.width,court.depth,0xf9eedc,'chalk'));
+ kerbs(b,r);markSpaces(b,r);
  for(const a of [-1,1]){
-  for(const [z,len] of [[9.6,41.2],[14.4,50.8]])b.at(0,z*a,0,()=>curb(b,len,r));
-  for(const [x,len] of [[20.6,19.2],[25.4,28.8]])b.at(x*a,0,Math.PI/2,()=>curb(b,len,r));
-  for(const d of [-1,1])b.at(14.82*d,8.55*a,d>0?Math.PI:0,()=>lamp(b,glows));
-  for(const x of [-17.8,-5.44,8.21,16.83])b.at(x,17.368*a,a>0?Math.PI:0,()=>bench(b,a>0?green:blue));
+  for(const d of [-1,1])b.at(14.82*d,7.82*a,d>0?Math.PI:0,()=>lamp(b,glows));
+  for(const x of [-18.62,-9.9,9.97,18.62])b.at(x,(Math.abs(x)>17?17.4:18.04)*a,a>0?Math.PI:0,()=>bench(b,a>0?green:blue));
  }
  for(const [x,z,yaw] of [[-5.8,5.49,Math.PI-.2],[-7,-4,.71],[8.1,-4.56,-.801],[8.834,3.89,-1.83]])
   b.at(x,z,yaw,()=>bench(b,scale(0xa34d29,.94+r()*.06)));
