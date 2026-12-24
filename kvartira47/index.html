@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и прогуляйтесь по двору пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=31">
+  <link rel="stylesheet" href="./style.css?v=32">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,6 +38,38 @@
   <div id="carry" aria-live="polite" hidden></div>
   <div id="toast" role="status"></div><div id="tip"></div>
  </div>
+ <section id="carUI" aria-label="ВАЗ-2106" hidden>
+  <div id="carTop">
+   <button id="carSwitch" data-car="panel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0ZM12 14l5-6M5 12h2m5-8v2m5 6h2"/><circle cx="12" cy="14" r="1"/></svg>Приборы</button>
+   <button data-car="exit" id="carExit"><svg><use href="#door"/></svg>Выйти</button>
+  </div>
+  <div id="carNote" role="status" hidden></div>
+  <div class="carPedals carTurn">
+   <button data-pedal="left" aria-label="Руль влево">‹</button>
+   <button data-pedal="right" aria-label="Руль вправо">›</button>
+  </div>
+  <div id="carBar">
+   <button id="carStart" data-car="engine">Завести</button>
+   <button id="carBrake" data-car="brake">Снять ручник</button>
+   <button id="carGear" title="Сменить направление" aria-label="Сменить направление" data-car="gear">1</button>
+   <button id="carReadout" data-car="centre" aria-label="Вернуть взгляд на дорогу">
+    <b id="indLeft">◀</b><span id="carSpeed">0 км/ч</span><b id="indRight">▶</b>
+   </button>
+  </div>
+  <div class="carPedals carGo">
+   <button data-pedal="stop">Тормоз</button>
+   <button data-pedal="gas">Газ</button>
+  </div>
+  <div id="carPanel" hidden>
+   <div class="carSheet">
+    <button data-car="panel" class="round" aria-label="Закрыть приборы"><svg><use href="#close"/></svg></button>
+    <h2>ВАЗ-2106</h2>
+    <p>Заведите мотор и снимите ручник. Передачу меняйте после остановки. <span class="desktop">W и S — газ и тормоз, A и D — руль. E — выйти.</span><span class="touch">Коснитесь скорости, чтобы посмотреть вперёд.</span></p>
+    <div id="carGrid"></div>
+    <button id="carRecover" data-car="park">Вернуть машину на стоянку</button>
+   </div>
+  </div>
+ </section>
  <section id="hop" role="dialog" aria-modal="true" aria-labelledby="hopTitle" hidden>
   <div id="hopField"><svg id="hopBoard" viewBox="0 0 256 768" preserveAspectRatio="none" aria-hidden="true"></svg></div>
   <div id="hopHud">
@@ -93,11 +125,13 @@
      <p>Зажмите кнопку мыши и потяните для обзора. Щелчок по свободному месту закрепляет курсор в игре.</p>
      <p>Подойдите к предмету и нажмите <kbd>E</kbd> или щёлкните по нему. Чашку или банку можно взять и поставить на свободную поверхность.</p>
      <p>Входная дверь на нулевом этаже ведёт во двор. Колесо мыши приближает вид с улицы. <kbd>M</kbd> открывает план, <kbd>Esc</kbd> — паузу.</p>
+     <p>У водительской двери красных «Жигулей» нажмите <kbd>E</kbd>. В машине <kbd>I</kbd> включает зажигание, пробел снимает ручник, <kbd>W A S D</kbd> управляют машиной. <kbd>R</kbd> меняет направление после остановки. <kbd>M</kbd> открывает приборы.</p>
     </div>
     <div class="touch">
      <p>Ведите пальцем по джойстику слева, чтобы идти. Другой рукой проведите по экрану, чтобы осмотреться.</p>
      <p>Подойдите к предмету и коснитесь его или кнопки с ладонью. Чтобы поставить взятую вещь, наведитесь на свободную поверхность.</p>
      <p>Разведите два пальца для приближения. Сведите их обратно или нажмите «1×», чтобы вернуть обычный обзор. Коснитесь названия места, чтобы открыть план. Через дверь у почтовых ящиков можно выйти во двор.</p>
+     <p>У водительской двери красных «Жигулей» нажмите «За руль». Заведите мотор и снимите ручник. Руль слева, педали справа. Кнопка «1» включает задний ход после остановки. Переключатели есть в салоне и в меню «Приборы».</p>
     </div>
    </div>
    <div id="overview" hidden>
@@ -140,11 +174,12 @@
      <rect x="53.5" y="-4.5" width="2.5" height="4.2" fill="#345866"/>
      <text y="1.5">Площадка</text><text y="21" fill="#ffefd5">Парадная №3</text>
      <path d="M-1.4 18V16.6H1.4V18" fill="#ffd58c"/>
+     <g id="yardCar"><rect x="-.95" y="-2.13" width="1.9" height="4.26" fill="#a33020" rx=".54"/><rect x="-.72" y="-.88" width="1.44" height=".46" fill="#f5d8bd"/></g>
      <path transform="translate(2.67 12.24) rotate(15)" d="M-.7 2v-4h1.4v4zM-1.42 .7h2.84V-.7h-2.84z" fill="#fff3c9" stroke="#674a34" stroke-width=".28"/>
      <text x="13.2" y="13.18">Классики</text>
      <g id="yardHere"><path d="M-1.1 -.9L0 -3.7 1.1 -.9Z" fill="#fff"/><circle r="1.05" fill="#ec9946" stroke="#fff" stroke-width=".4"/></g>
     </svg>
-    <p class="mapHelp">Дом 12 · Квартиры 41–60<br>Арка справа ведёт на Садовую</p>
+    <p class="mapHelp">Дом 12 · Квартиры 41–60<br>Красная машина — ВАЗ-2106<br>Арка справа ведёт на Садовую</p>
     <button class="option" id="toStair">Вернуться в парадную <span>→</span></button>
     <div class="option"><label for="yardTime">Вид двора</label><select id="yardTime">
      <option value="now">Сейчас</option><option value="day">Август · день</option><option value="evening">Август · вечер</option>
@@ -172,6 +207,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=31"></script>
+<script type="module" src="./game.js?v=32"></script>
 </body>
 </html>

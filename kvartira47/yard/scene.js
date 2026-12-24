@@ -1,13 +1,14 @@
+import {vehicle} from './auto/vehicle.js';
 import {playHopscotch} from './hopscotch.js';
 import * as T from '../vendor/three.js';
-import {createRoute,X,STREET,BAY} from './route.js?v=31';
+import {createRoute,X,STREET,BAY} from './route.js?v=32';
 import {builder,random} from './mesh.js';
-import {makeLight} from './light.js?v=31';
+import {makeLight} from './light.js?v=32';
 import {textures} from './maps.js?v=31';
 import {houses} from './houses.js?v=31';
 import {playground,street} from './street.js?v=31';
 import {avenue} from './avenue.js?v=31';
-import {cars} from './cars.js?v=31';
+import {cars} from './cars.js?v=32';
 import {plants} from './plants.js';
 
 const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -30,47 +31,50 @@ function flurries(scene){
  const coords=[],r=random(7347);
  for(let i=0;i<3500;i++)coords.push(96*r()-32,18*r(),44*r()-22);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));
- const time={value:0};
- const mat=new T.ShaderMaterial({uniforms:{time},transparent:true,depthWrite:false,
-  vertexShader:`uniform float time;
+ const time={value:0},carCentre={value:new T.Vector2()};
+ const mat=new T.ShaderMaterial({uniforms:{time,carCentre},transparent:true,depthWrite:false,
+  vertexShader:`uniform float time;uniform vec2 carCentre;
    void main(){
     vec3 p=position;p.y=mod(p.y-time*(.52+fract(p.x)*.45),18.);
     p.x+=sin(.91*time+position.y)*.32;
+    if(p.y<1.46&&length(p.xz-carCentre)<1.73)p.y=-1.;
     vec4 view=modelViewMatrix*vec4(p,1.);
     gl_Position=projectionMatrix*view;gl_PointSize=clamp(12./max(.2,-view.z),1.,6.);
    }`,
   fragmentShader:`void main(){gl_FragColor=vec4(.91,.94,1.,.63*(1.-smoothstep(.1,.49,length(gl_PointCoord-.5))));}`});
  const points=new T.Points(geo,mat);scene.add(points);
- return {update(a,t,reduced){points.visible=a.season==='winter'&&!reduced;time.value=t},dispose(){mat.dispose()}};
+ return {update(a,t,reduced,car){points.visible=a.season==='winter'&&!reduced;time.value=t;carCentre.value.set(car.x,car.z)},dispose(){mat.dispose()}};
 }
 export async function makeYard(loader,shared,renderer){
  const scene=new T.Scene(),route=createRoute(),glows=[];
  const assets=await textures(loader,shared);
  const light=makeLight(scene,assets.maps),b=builder(scene,light.material,route,assets.shade);
  const frustum=new T.Frustum(),clip=new T.Matrix4();
- let lights,snow;
+ let lights,snow,auto;
  function dispose(){
   renderer.domElement.removeEventListener('webglcontextrestored',light.invalidate);
-  for(const object of scene.children)if(!object.isSprite)object.geometry.dispose();
+  auto?.dispose();
+  for(const object of scene.children)if(!object.isSprite)object.geometry?.dispose();
   snow?.dispose();lights?.dispose();light.dispose();assets.dispose();
  }
  try{
   await yieldFrame();
   houses(b,glows);
   await yieldFrame();
-  street(b,glows);avenue(b,glows);playground(b);cars(b);
+  street(b,glows);avenue(b,glows);playground(b);cars(b,true);
   await yieldFrame();
-  plants(b);b.flush();
+  plants(b);b.flush();auto=vehicle(scene,route);
   lights=halos(scene,glows);snow=flurries(scene);
   renderer.domElement.addEventListener('webglcontextrestored',light.invalidate);
  }catch(e){dispose();throw e}
- return {free:route.free,height:route.height,dispose,playHopscotch,
+ return {free:(x,z,r)=>route.free(x,z,r)&&!auto.blocked(x,z,r),height:route.height,dispose,playHopscotch,auto,
   render(renderer,camera,actual,quality,t,reduced){
-   lights.update(actual);snow.update(actual,t,reduced);
+   lights.update(actual);snow.update(actual,t,reduced,auto.state);auto.update(actual,t);
    // Building sections are long and shallow. A sphere around one would
    // still intersect the camera frustum when the entire facade is behind it.
    for(const m of scene.children)if(m.isMesh&&m.geometry.boundingBox)m.visible=true;
-   light.update(renderer,actual,quality,t,camera.position.x);
+   light.update(renderer,actual,quality,t,camera.position.x,auto.state);
+   auto.mirror(renderer,camera,t,quality);
    camera.updateMatrixWorld();
    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    // Outside the narrow cone through both arch openings, the entire

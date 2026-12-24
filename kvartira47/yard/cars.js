@@ -126,7 +126,7 @@ function car(b,color,id){
  b.contact(0,0,2.57,5.81,.76);b.contact(0,0,1.917,4.4,.72);
  b.block(0,0,1.698,4.17);
 }
-export function cars(b){
- parking.forEach(([x,z,yaw,c],id)=>b.at(x,z,yaw,()=>car(b,c,id)));
+export function cars(b,hasDriver=false){
+ parking.forEach(([x,z,yaw,c],id)=>(!hasDriver||id!==0)&&b.at(x,z,yaw,()=>car(b,c,id)));
  b.flush();
 }

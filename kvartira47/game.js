@@ -1,15 +1,15 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=31';
+import {makeWorld} from './world.js?v=32';
 import {pad} from './door.js?v=46-hall29';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=31';
+import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=32';
 import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
 import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 import {stairSpawn,stairGround,floorSpawn,location as stairName,doorPlan,stairAim,EYE} from './stair-route.js?v=10';
-import {yardSpawn,yardName,yardAim} from './yard/route.js?v=31';
+import {yardSpawn,yardName,yardAim} from './yard/route.js?v=32';
 const playerRadius=.173;
 const fromYard=()=>({...floorSpawn(0),x:1.55,z:-.76,yaw:Math.PI,pitch:-.11});
 const yardView=()=>id('yardTime').value==='now'?actual:{
@@ -187,7 +187,9 @@ button.onclick=async()=>{
  if(direct()){id('tip').classList.remove('show');openDialog('lock')}
  setTimeout(()=>{if(active)id('front').hidden=true},570);
 };
+const car=()=>player.yard?world?.yard?.auto:null;
 function release(){
+ car()?.release();
  keySet.clear();pinch.clear();lookId=null;look=null;dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
  if(document.pointerLockElement)document.exitPointerLock();
 }
@@ -231,10 +233,15 @@ function openDialog(kind,back=false){
  id('modalTitle').textContent=({lock:'Квартира №'+unit,pauseMenu:'Пауза',overview:player.neighbor?'План квартиры №'+unit:'План квартиры',levels:'Этажи парадной',yardMap:'План двора',explain:'Управление',photos:pages===notices?'Доска объявлений':'Семейный альбом'})[kind];
  for(const item of ['pauseMenu','overview','explain','photos','levels','yardMap','lock'])id(item).hidden=item!==kind;
  if(kind==='pauseMenu'){
+  id('showPlan').hidden=!!car()?.active;
   id('resident').textContent=player.yard?current:player.stair?stairName(player):'Квартира '+(player.neighbor?unit:47);
   updateWeatherNote();
  }
- if(kind==='yardMap')id('yardHere').setAttribute('transform','translate('+player.x+' '+player.z+') rotate('+(-player.yaw*180/Math.PI)+')');
+ if(kind==='yardMap'){
+  for(const [marker,p] of [['yardHere',player],['yardCar',car().state]]){
+   id(marker).setAttribute('transform','translate('+p.x+' '+p.z+') rotate('+(-p.yaw*180/Math.PI)+')');
+  }
+ }
  if(kind==='levels')id('onFloor').textContent=stairName(player);
  id('ok').textContent=kind==='lock'?'Отмена':kind==='photos'?(pages===notices?'Закрыть':'Закрыть альбом'):back?'Назад':active?'Продолжить':'Понятно';
  id('sheet').hidden=false;id('ok').focus({preventScroll:true});
@@ -286,6 +293,7 @@ function updateRoom(){
  if(r!==current){current=r;id('room').textContent=r;id('roomBtn').setAttribute('aria-label',player.yard?'План двора':player.stair?r:'План квартиры');}
 }
 const items={
+ drive:['За руль · ВАЗ-2106'],
  hopscotch:['Играть в классики'],
  phone:['Снять трубку','Гудки. На диске всё ещё наклеен наш старый номер.'],
  tv:['Включить телевизор','','Выключить телевизор'],
@@ -316,6 +324,7 @@ function aim(sx=0,sy=0,loose=false){
  if(player.neighbor)return neighbor.pick(world.camera,sx,sy);
  if(world.held)return placementItem;
  const f=Math.tan(world.camera.fov*Math.PI/360)/world.camera.zoom,a=player.yaw,p=player.pitch;
+ if(car()?.near(player))return {id:'drive'};
  if(player.yard)return yardAim(player,sx*f*world.camera.aspect,sy*f,loose);
  if(player.stair)return stairAim(player,sx*f*world.camera.aspect,sy*f);
  const picked=world.pickPortable(sx,sy);
@@ -339,6 +348,7 @@ function aim(sx=0,sy=0,loose=false){
  return best;
 }
 function prompt(){
+ if(car()?.active)return;
  const next=aim();
  if(focus?.id!==next?.id||focus?.prop!==next?.prop||focus?.number!==next?.number){
   action.classList.toggle('at-window',!!(player.neighbor&&unit===46&&(next?.id?.startsWith('tulle')||next?.id==='balcony')));
@@ -379,7 +389,8 @@ async function crossTo(destination){
  const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
  keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
  dirty=true;effect('doorway');updateRoom();
- if(player.yard)tip(touch?'Классики на асфальте чуть правее входа. За аркой справа — Садовая.':'Классики чуть правее входа · M — план двора · Колесо мыши — приближение',4800);
+ if(player.yard)tip(car().state.travelled?'Красные «Жигули» отмечены на плане двора. Классики справа.':
+  touch?'Слева у красных «Жигулей» можно сесть за руль. Классики справа.':'Красные «Жигули» слева · E — за руль · Классики справа · M — план двора',4800);
 }
 id('toYard').onclick=()=>{backToMenu=false;closeDialog();crossTo(yardSpawn())};
 id('toStair').onclick=()=>{backToMenu=false;closeDialog();crossTo(fromYard())};
@@ -401,6 +412,7 @@ for(let floor=5;floor>=0;--floor){
 }
 let hops=null;
 function playChalk(){
+ if(!car().courtClear()){toast('На классиках стоят «Жигули». Сначала переставьте машину.');return}
  // Freeze walking, leave the original player and zoom untouched for the return.
  paused=true;release();
  id('hud').hidden=id('controls').hidden=true;
@@ -456,6 +468,12 @@ function act(item=focus,sx=0,sy=0){
  }
  if(k==='post'){effect(k);toast('В ящике №47 свежая газета и квитанция за телефон.');return}
  if(k==='cellar'){effect(k);toast('Подвал заперт. Ключ у дворника.');return}
+ if(k==='drive'){
+  if(!car().enter(player,()=>setZoom(1))){toast('Подойдите к водительской двери');return}
+  release();dirty=true;focus=null;action.hidden=true;
+  id('tip').classList.remove('show');id('toast').classList.remove('show');id('reticle').classList.remove('active');
+  return;
+ }
  if(k==='hopscotch'){playChalk();return}
  if(k==='street'){crossTo(yardSpawn());return}
  if(k==='enterStair'){crossTo(fromYard());return}
@@ -479,6 +497,7 @@ function act(item=focus,sx=0,sy=0){
 }
 action.onclick=()=>act();
 function turn(x,y){
+ if(car()?.active){car().turn(x,y);dirty=true;return}
  player.yaw-=x;player.pitch=clamp(player.pitch-y,-1.47,1.42);dirty=true;
 }
 function drag(x,y,mouse){
@@ -522,6 +541,9 @@ view.onpointerup=e=>{
  if(lookId!==e.pointerId)return;
  if(look.moved<7&&performance.now()-look.stamp<550){
   const sx=2*e.clientX/innerWidth-1,sy=1-2*e.clientY/innerHeight;
+  if(car()?.active){
+   car().tap(world.camera,sx,sy);look=lookId=null;dirty=true;return;
+  }
   const t=aim(sx,sy,true);
   if(t)act(t,sx,sy);
   else if(e.pointerType==='mouse'&&view.requestPointerLock&&!document.pointerLockElement){
@@ -536,11 +558,12 @@ view.onpointercancel=view.onlostpointercapture=e=>{
 };
 let wasLocked=false;
 document.addEventListener('pointerlockchange',()=>{
- if(wasLocked&&!document.pointerLockElement&&active&&!paused)openDialog('pauseMenu');
+ if(wasLocked&&!document.pointerLockElement&&active&&!paused&&!car()?.active)openDialog('pauseMenu');
  wasLocked=!!document.pointerLockElement;
 });
 document.addEventListener('keydown',e=>{
  if(hops){hops.key(e);return}
+ if(active&&!paused&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&car()?.key(e)){e.preventDefault();return}
  if(e.code==='Escape'){
   if(!e.repeat){if(dialog)closeDialog();else if(active)openDialog('pauseMenu')}
   return;
@@ -614,18 +637,23 @@ function frame(now){
  requestAnimationFrame(frame);if(paused)return;
  const dt=clamp((now-last)*.001,0,.25);last=now;clock+=dt;
  const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
- const moving=player.yard&&(Math.abs(dx)+Math.abs(dz)>.075||keySet.size>0);
- for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
+ const auto=car();
+ const moving=player.yard&&(Math.abs(dx)+Math.abs(dz)>.075||keySet.size>0||auto?.active);
+ if(auto?.active){
+  for(let i=0,k=Math.ceil(dt/.025);i<k;i++)dirty=auto.step(player,dt/k,clock,keySet,reduced)||dirty;
+  auto.sound();
+  if(!auto.active){release();updateRoom();dirty=true}
+ }else for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
  if(player.neighbor&&neighbor.tick(reduced?1:dt,player))dirty=true;
  if(advanceDoors(states,reduced?1:dt))dirty=true;
  if(advanceTulle(states,dt,reduced))dirty=true;
- const maxRate=id('quality').value==='low'?30:60;
+ const maxRate=auto?.seated&&!auto.driving?30:id('quality').value==='low'?30:60;
  syncTv();
  const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
  const outside=player.yard?yardView():actual;
  const idleAnimation=!player.neighbor&&!reduced&&(!player.yard||outside.season==='winter');
  if((dirty||animated||(idleAnimation&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
-  world.draw(player,clock,states,moving||dirty&&!wallTick,outside,wallSecond);prompt();prevDraw=now;dirty=false;
+  world.draw(player,clock,states,auto?.seated?auto.driving:moving||dirty&&!wallTick,outside,wallSecond);prompt();prevDraw=now;dirty=false;
  }
 }
 

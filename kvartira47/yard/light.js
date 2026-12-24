@@ -38,6 +38,8 @@ const lighting=`
  uniform mat4 shadowMatrix;
  uniform sampler2D sunDepth,occlusion,grain,snow;
  uniform float texel;
+ uniform vec4 carPose;
+ uniform float headlights;
  float sunlit(vec3 n){
   vec3 q=(shadowMatrix*vec4(pos+n*.019,1.)).xyz*.5+.5;
   if(min(q.x,q.y)<.002||max(q.x,q.y)>.998)return 1.;
@@ -77,6 +79,14 @@ const lighting=`
   vec3 direct=mix(vec3(1.04,.956,.777),vec3(.71,.68,.63),winter);
   vec3 col=base*(ambient+day*visibility*diffuse*direct+lamps(pos)*vec3(1.14,.748,.36));
   col+=dusk*base*vec3(.16,.078,.04);
+  if(headlights>0.){
+   vec2 delta=pos.xz-carPose.xy;
+   float along=dot(delta,-carPose.zw);
+   float across=abs(dot(delta,vec2(carPose.w,-carPose.z)));
+   float cone=1.-smoothstep(.12,.54,abs(across-.57)/(1.+max(along-2.,0.)));
+   float range=smoothstep(2.,3.,along)*(1.-smoothstep(5.,16.,along));
+   col+=base*vec3(1.12,.917,.56)*cone*range*headlights*(1.-smoothstep(.6,1.96,pos.y));
+  }
   return col*ao;
  }`;
 const solid=`
@@ -251,6 +261,7 @@ export function makeLight(scene,maps){
  const u={};
  const set=(key,value)=>{u[key]={value}};
  for(const id of ['day','dusk','night','time','winter','fall','texel','sunDepth'])set(id,0);
+ set('carPose',new T.Vector4());set('headlights',0);
  set('sun',sun);set('shadowMatrix',new T.Matrix4().multiplyMatrices(ortho.projectionMatrix,ortho.matrixWorldInverse));
  for(const name of ['clouds','occlusion','grain','snow','asphalt','grass','dirt','sand'])set(name,maps[name]);
  const skyMesh=new T.Mesh(new T.SphereGeometry(95,36,20),new T.ShaderMaterial({
@@ -295,7 +306,9 @@ export function makeLight(scene,maps){
    for(const [m,mat,v] of saved){m.material=mat;m.visible=v}
   }
  }
- function update(renderer,actual,quality,t,x){
+ function update(renderer,actual,quality,t,x,car){
+  u.carPose.value.set(car.x,car.z,Math.sin(car.yaw),Math.cos(car.yaw));
+  u.headlights.value=car.lights?1.-actual.daylight*.68:0;
   const winter=actual.season==='winter';
   u.day.value=actual.daylight;u.dusk.value=actual.twilight;
   u.night.value=Math.max(1-actual.daylight,actual.autoLights?.53:0);

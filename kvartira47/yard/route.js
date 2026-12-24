@@ -38,7 +38,7 @@ export function createRoute(){
   return u*u+v*v<r*r;
  }
  return {
-  block,
+  block,obstacles:blocks,
   free(x,z,r){
    if(x< -X+.22+r||x>END-r||Math.abs(z)>Z-.22-r)return false;
    if(x>X-.22-r&&x<STREET+.22+r&&Math.abs(z)>BAY/2-.074-r)return false;

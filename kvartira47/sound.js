@@ -167,3 +167,65 @@ export function effect(id,on=true){
 }
 export function quiet(){setRadioScene(null);clearInterval(timer);clearInterval(radioTimer);for(let id in layers)if(id!=='ambience'){layers[id].n.stop();delete layers[id]}audioOn(false)}
 
+
+// Interior sounds use the same master gain, mute and pause as the yard.
+export function carEffect(id){
+ if(!ct||!enabled)return;
+ switch(id){
+  case 'starter':
+   for(let i=0;i<8;i++){
+    tone(139,i*.093,.128,.143,'sawtooth',68);tone(362,i*.093+.01,.086,.044,'triangle',224);
+   }
+   noise(1090,.18,.56);break;
+  case 'catch':tone(68,0,.49,.25,'triangle',112);noise(488,.29,.46);break;
+  case 'stop':tone(102,0,.535,.135,'triangle',28);noise(650,.164,.303);break;
+  case 'latch':tone(805,0,.13,.091,'triangle',152);tone(258,.077,.26,.116,'triangle',82);noise(2450,.13,.177);break;
+  case 'slam':tone(145,0,.363,.26,'sine',43);tone(304,.05,.16,.094,'triangle',94);noise(826,.473,.25);break;
+  case 'horn':for(const f of [374,472])tone(f,0,.523,.128,'sawtooth',f*.97);break;
+  case 'wipe':noise(731,.123,.47,false,'bandpass');tone(323,0,.22,.014,'sine',152);break;
+  case 'crank':noise(930,.15,1.17,false,'bandpass');break;
+  case 'gear':case 'bump':tone(91,0,.27,.127,'triangle',48);noise(517,.147,.147);break;
+  case 'brake':for(let i=0;i<5;i++)tone(645,.032*i,.061,.058,'triangle',301);break;
+  default:tone(id==='tock'?529:933,0,.073,.063,'triangle',235);noise(2030,.086,.052);
+ }
+}
+let motor;
+export function motorSound(s){
+ if(!ct)return;
+ if(!s||!(s.engine||s.fan||s.radio||s.speed)){
+  if(motor){
+   motor.bus.gain.setTargetAtTime(0,ct.currentTime,.025);
+   for(const node of motor.sources)node.stop(ct.currentTime+.15);
+   motor=null;
+  }
+  return;
+ }
+ if(!motor){
+  const bus=ct.createGain();bus.connect(master);
+  const sources=[];
+  function voice(type){
+   const node=ct.createOscillator(),volume=ct.createGain();
+   volume.gain.value=0;node.type=type;node.connect(volume);volume.connect(bus);
+   sources.push(node);node.start();
+   return (hz,level)=>{
+    node.frequency.setTargetAtTime(hz,ct.currentTime,.049);
+    volume.gain.setTargetAtTime(level,ct.currentTime,.041);
+   };
+  }
+  const exhaust=noise(243,0,0,true,'lowpass',bus),air=noise(940,0,0,true,'bandpass',bus);
+  sources.push(exhaust.n,air.n);
+  motor={bus,sources,exhaust,air,voices:[voice('triangle'),voice('sine'),voice('triangle')],tuner:voice('triangle'),note:-1};
+ }
+ const {exhaust,air,voices}=motor,now=ct.currentTime;
+ const pitch=Math.max(25,s.rpm/30)*(1+.021*Math.sin(now*9)+.01*Math.sin(now*41));
+ const level=s.engine?.172+.000021*s.rpm:0;
+ voices[0](pitch,level);voices[1](pitch*2,.59*level);voices[2](pitch*3,.239*level);
+ exhaust.filter.frequency.setTargetAtTime(183+pitch*2,now,.08);
+ exhaust.v.gain.setTargetAtTime(level*.577,now,.04);
+ air.v.gain.setTargetAtTime(.039*s.fan+Math.abs(s.speed)*(.006+s.window*.01),now,.07);
+ const n=Math.floor(now*4)%notes.length;
+ if(n!==motor.note||!s.radio){
+  motor.tuner(440*2**((notes[n]-69)/12),s.radio?.042:0);
+  motor.note=s.radio?n:-1;
+ }
+}
