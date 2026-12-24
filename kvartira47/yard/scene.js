@@ -1,12 +1,13 @@
+import {playHopscotch} from './hopscotch.js';
 import * as T from '../vendor/three.js';
-import {createRoute,X,STREET,BAY} from './route.js?v=30';
+import {createRoute,X,STREET,BAY} from './route.js?v=31';
 import {builder,random} from './mesh.js';
-import {makeLight} from './light.js';
-import {textures} from './maps.js';
-import {houses} from './houses.js';
-import {playground,street} from './street.js';
-import {avenue} from './avenue.js';
-import {cars} from './cars.js';
+import {makeLight} from './light.js?v=31';
+import {textures} from './maps.js?v=31';
+import {houses} from './houses.js?v=31';
+import {playground,street} from './street.js?v=31';
+import {avenue} from './avenue.js?v=31';
+import {cars} from './cars.js?v=31';
 import {plants} from './plants.js';
 
 const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -63,7 +64,7 @@ export async function makeYard(loader,shared,renderer){
   lights=halos(scene,glows);snow=flurries(scene);
   renderer.domElement.addEventListener('webglcontextrestored',light.invalidate);
  }catch(e){dispose();throw e}
- return {free:route.free,height:route.height,dispose,
+ return {free:route.free,height:route.height,dispose,playHopscotch,
   render(renderer,camera,actual,quality,t,reduced){
    lights.update(actual);snow.update(actual,t,reduced);
    // Building sections are long and shallow. A sphere around one would

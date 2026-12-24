@@ -1,3 +1,4 @@
+import {court} from './court.js';
 import * as T from '../vendor/three.js';
 
 // This scene, like the flat and stairs, works in display-referred colours.
@@ -86,7 +87,7 @@ const solid=`
   if(dot(v,n)<0.)n=-n;
   vec4 tex=texture2D(surface,st);
   if(kind==17&&tex.a<.41)discard;
-  if(kind==20&&(tex.a<.38||winter>.5))discard;
+  if(kind==20&&tex.a<.38)discard;
   vec3 base=paint*tex.rgb;
   float ao=1.,alpha=1.,leaf=0.;
   vec3 r=reflect(-v,n);
@@ -172,6 +173,7 @@ const solid=`
    ao=.78+.22*smoothstep(0.,.47,pos.y);
    col=light(base,n,ao,leaf);
    if(kind==14)col=paint*(.64+night*1.12);
+   if(kind==20)col=mix(col,base,.46);
    if(kind==15||kind==16||kind==13){
     float spec=pow(max(0.,dot(r,sun)),58.);
     float a=kind==16?.39:.097;
@@ -214,7 +216,12 @@ const ground=`
    vec3 ice=texture2D(snow,p*.271).rgb*vec3(1.146,1.17,1.19);
    float track=1.-smoothstep(.08,.41,abs(abs(max(edge.x,edge.y))-.68)+rough*.53);
    float layer=1.-max(.43*cut+.32*walk,road*(.35+.47*track))+.67*rough;
-   col=mix(col,ice,clamp(layer,0.,1.))*(.95+.12*h);
+   // A patch of asphalt swept clear for the chalk game.
+   vec2 local=p-vec2(${court.x},${court.z});
+   vec2 axis=vec2(${Math.cos(court.yaw)},${Math.sin(court.yaw)});
+   vec2 chalk=abs(vec2(dot(local,axis*vec2(1.,-1.)),dot(local,axis.yx)));
+   float drift=max(chalk.x-${court.width/2},chalk.y-${court.depth/2})+.32*rough;
+   col=mix(col,ice,clamp(layer,0.,1.)*smoothstep(.06,.68,drift))*(.95+.12*h);
   }
   float ao=texture2D(occlusion,(p-vec2(16.,0.))/vec2(96.,-44.)+.5).r;
   ao*=.68+.32*smoothstep(.0,1.65,min(abs(30.35-q.x),20.-q.y));

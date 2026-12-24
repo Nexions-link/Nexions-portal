@@ -1,6 +1,6 @@
-import {X,BAY} from './route.js?v=30';
+import {X,BAY} from './route.js?v=31';
 import {random} from './mesh.js';
-import {lamp} from './street.js';
+import {lamp} from './street.js?v=31';
 
 // The stairwell's VHS poster directs the player through this passage.
 function passage(b){

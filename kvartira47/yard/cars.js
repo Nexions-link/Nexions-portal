@@ -1,4 +1,4 @@
-import {sign} from './maps.js';
+import {sign} from './maps.js?v=31';
 import {scale} from './mesh.js';
 const trim=0x151617,chrome=0x8a8980,glass=0x223036;
 const halfTurn=Math.PI/2;

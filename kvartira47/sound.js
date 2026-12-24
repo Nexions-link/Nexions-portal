@@ -96,6 +96,21 @@ export function effect(id,on=true){
   tone(on?146:104,on?0:.38,.148,.086,'sine',on?79:47);
   return;
  }
+ if(id==='cap'){
+  noise(3500,.063,.085,false,'bandpass');
+  for(const t of [0,.084,.13])tone(2010,t,.095,.044-t*.24,'triangle',1540);
+  return;
+ }
+ if(id==='hop'){
+  step(false,true);
+  tone([330,370,415,494,554,659,740][on],0,.19,.048,'triangle');
+  return;
+ }
+ if(id==='slip'){noise(1300,.059,.17);tone(296,0,.26,.068,'triangle',121);return}
+ if(id==='finish'){
+  [494,622,740,988].forEach((f,i)=>tone(f,i*.087,.32,.053,'triangle'));
+  return;
+ }
  if(id==='knock'){for(const t of [0,.16,.29]){tone(151,t,.105,.108,'triangle',58);tone(113,t+.089,.19,.027,'sine',66)}return}
  if(id==='bell'){
   noise(1669,.055,.086);

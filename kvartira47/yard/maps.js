@@ -1,3 +1,4 @@
+import {cells} from './court.js';
 import * as T from '../vendor/three.js';
 import {random} from './mesh.js';
 
@@ -43,17 +44,12 @@ function hopscotch(){
  const r=random(9811);
  return painted(256,768,g=>{
   g.strokeStyle='#eae3be';g.lineWidth=4;g.textAlign='center';g.font='italic 51px serif';
-  let count=1;
-  for(let row=0;row<7;row++){
-   const cells=row%2+1;
-   for(let j=0;j<cells;j++){
-    const x=128+(j-(cells-1)*.5)*103,y=697-row*102;
-    g.beginPath();
-    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]])
-     g.lineTo(x+u*51+r()*5,y+v*51+r()*6);
-    g.stroke();
-    g.fillStyle=row===3?'#dcaa9f':'#eae3be';g.fillText(count++,x,y+18);
-   }
+  for(const {number,row,x,y} of cells){
+   g.beginPath();
+   for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]])
+    g.lineTo(x+u*51+r()*5,y+v*51+r()*6);
+   g.stroke();
+   g.fillStyle=row===3?'#f7aca1':'#fff3c9';g.fillText(number,x,y+18);
   }
   for(let i=0;i<7200;i++)g.clearRect(r()*256,r()*768,r()*4,r()*3);
  });

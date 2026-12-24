@@ -1,15 +1,15 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=30';
+import {makeWorld} from './world.js?v=31';
 import {pad} from './door.js?v=46-hall29';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
-import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=30';
+import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=31';
 import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
 import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 import {stairSpawn,stairGround,floorSpawn,location as stairName,doorPlan,stairAim,EYE} from './stair-route.js?v=10';
-import {yardSpawn,yardName,yardAim} from './yard/route.js?v=30';
+import {yardSpawn,yardName,yardAim} from './yard/route.js?v=31';
 const playerRadius=.173;
 const fromYard=()=>({...floorSpawn(0),x:1.55,z:-.76,yaw:Math.PI,pitch:-.11});
 const yardView=()=>id('yardTime').value==='now'?actual:{
@@ -286,6 +286,7 @@ function updateRoom(){
  if(r!==current){current=r;id('room').textContent=r;id('roomBtn').setAttribute('aria-label',player.yard?'План двора':player.stair?r:'План квартиры');}
 }
 const items={
+ hopscotch:['Играть в классики'],
  phone:['Снять трубку','Гудки. На диске всё ещё наклеен наш старый номер.'],
  tv:['Включить телевизор','','Выключить телевизор'],
  lamp:['Включить торшер','Под этим абажуром бабушка по вечерам вязала носки.','Выключить торшер'],
@@ -315,7 +316,7 @@ function aim(sx=0,sy=0,loose=false){
  if(player.neighbor)return neighbor.pick(world.camera,sx,sy);
  if(world.held)return placementItem;
  const f=Math.tan(world.camera.fov*Math.PI/360)/world.camera.zoom,a=player.yaw,p=player.pitch;
- if(player.yard)return yardAim(player,sx*f*world.camera.aspect,sy*f);
+ if(player.yard)return yardAim(player,sx*f*world.camera.aspect,sy*f,loose);
  if(player.stair)return stairAim(player,sx*f*world.camera.aspect,sy*f);
  const picked=world.pickPortable(sx,sy);
  if(picked)return {id:'portable',prop:picked};
@@ -378,7 +379,7 @@ async function crossTo(destination){
  const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
  keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
  dirty=true;effect('doorway');updateRoom();
- if(player.yard)tip(touch?'Справа арка на Садовую. Коснитесь названия места, чтобы открыть план двора.':'Арка справа ведёт на улицу · M — план двора · Колесо мыши — приближение',4800);
+ if(player.yard)tip(touch?'Классики на асфальте чуть правее входа. За аркой справа — Садовая.':'Классики чуть правее входа · M — план двора · Колесо мыши — приближение',4800);
 }
 id('toYard').onclick=()=>{backToMenu=false;closeDialog();crossTo(yardSpawn())};
 id('toStair').onclick=()=>{backToMenu=false;closeDialog();crossTo(fromYard())};
@@ -397,6 +398,28 @@ for(let floor=5;floor>=0;--floor){
  }else info.textContent='Почтовые ящики';
  btn.appendChild(info);id('landings').appendChild(btn);
  btn.onclick=()=>{backToMenu=false;closeDialog();crossTo(floorSpawn(floor))};
+}
+let hops=null;
+function playChalk(){
+ // Freeze walking, leave the original player and zoom untouched for the return.
+ paused=true;release();
+ id('hud').hidden=id('controls').hidden=true;
+ id('tip').classList.remove('show');id('toast').classList.remove('show');
+ const paint=pose=>{
+  const zoom=world.camera.zoom;
+  world.setZoom(1);
+  world.draw(pose,clock,states,false,yardView(),wallSecond);
+  world.setZoom(zoom);
+ };
+ hops=world.yard.playHopscotch({
+  paint,view,fov:()=>world.camera.fov,reduced,effect,
+  best:Number(get('hopBest',0))||0,save:score=>set('hopBest',score),
+  onExit(){
+   hops=null;paused=false;dirty=true;last=performance.now();
+   id('hud').hidden=id('controls').hidden=false;
+   view.focus({preventScroll:true});
+  }
+ });
 }
 function act(item=focus,sx=0,sy=0){
  if(!item||!active||paused||performance.now()<interactAt)return;
@@ -433,6 +456,7 @@ function act(item=focus,sx=0,sy=0){
  }
  if(k==='post'){effect(k);toast('В ящике №47 свежая газета и квитанция за телефон.');return}
  if(k==='cellar'){effect(k);toast('Подвал заперт. Ключ у дворника.');return}
+ if(k==='hopscotch'){playChalk();return}
  if(k==='street'){crossTo(yardSpawn());return}
  if(k==='enterStair'){crossTo(fromYard());return}
  const [label,message,switchOff]=items[k];
@@ -516,6 +540,7 @@ document.addEventListener('pointerlockchange',()=>{
  wasLocked=!!document.pointerLockElement;
 });
 document.addEventListener('keydown',e=>{
+ if(hops){hops.key(e);return}
  if(e.code==='Escape'){
   if(!e.repeat){if(dialog)closeDialog();else if(active)openDialog('pauseMenu')}
   return;
@@ -532,10 +557,13 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>keySet.delete(e.code));
 window.addEventListener('blur',release);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused)openDialog('pauseMenu')});
-window.addEventListener('resize',()=>{if(world){world.resize(id('quality').value);dirty=true}});
+document.addEventListener('visibilitychange',()=>{
+ if(hops)audioOn(sound&&!document.hidden,!document.hidden);
+ else if(document.hidden&&active&&!paused)openDialog('pauseMenu');
+});
+window.addEventListener('resize',()=>{if(world){world.resize(id('quality').value);hops?.resize();dirty=true}});
 window.addEventListener('contextmenu',e=>{if(active)e.preventDefault()});
-view.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active){openDialog('pauseMenu');id('resident').textContent='Восстанавливаем графику…'}});
+view.addEventListener('webglcontextlost',e=>{e.preventDefault();hops?.close();if(active){openDialog('pauseMenu');id('resident').textContent='Восстанавливаем графику…'}});
 view.addEventListener('webglcontextrestored',()=>{id('resident').textContent='Квартира '+(player.neighbor?unit:47);dirty=true});
 function canStand(x,z){
  const r=playerRadius;

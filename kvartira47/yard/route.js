@@ -1,3 +1,5 @@
+import {atCourt} from './court.js';
+
 // Metres. The front of each building points along its local positive Z.
 export const X=30.35,Z=20,BAY=3.05,DOOR=Z-.32;
 export const STREET=X+10,END=56.7;
@@ -12,7 +14,8 @@ export const buildings=[
 export const yardSpawn=()=>({yard:true,x:0,z:Z-2.08,y:1.55,yaw:-.08,pitch:-.055});
 export const yardName=({x,z})=>x>STREET?'Садовая улица':x>X?'Арка · Садовая':Math.abs(x)<1.6&&z>Z-4?'У парадной №3':
  Math.hypot(x/10,z/6)<1?'Детская площадка':Math.abs(x)>20||Math.abs(z)>9?'Двор · Проезд':'Двор';
-export function yardAim(p,u,v){
+export function yardAim(p,u,v,pointed=false){
+ if(atCourt(p,u,v,pointed))return {id:'hopscotch'};
  const c=Math.cos(p.yaw),s=Math.sin(p.yaw),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch);
  const forward=cp-v*sp,dz=-s*u-c*forward;
  if(dz<=.01||p.z>DOOR||p.z<DOOR-2.7)return null;

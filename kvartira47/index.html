@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и прогуляйтесь по двору пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=30">
+  <link rel="stylesheet" href="./style.css?v=31">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,6 +38,30 @@
   <div id="carry" aria-live="polite" hidden></div>
   <div id="toast" role="status"></div><div id="tip"></div>
  </div>
+ <section id="hop" role="dialog" aria-modal="true" aria-labelledby="hopTitle" hidden>
+  <div id="hopField"><svg id="hopBoard" viewBox="0 0 256 768" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  <div id="hopHud">
+   <div id="hopStats">
+    <div><h2 id="hopTitle">Классики</h2><div id="hopLives" role="img"></div></div>
+    <div id="hopPoints"><div>Очки<b id="hopScore">0</b></div><div>Рекорд<b id="hopBest">0</b></div></div>
+   </div>
+   <button id="hopExit" class="round" aria-label="Вернуться во двор" title="Вернуться во двор"><svg><use href="#close"/></svg></button>
+   <div id="hopCall" role="status">
+    <strong id="hopWay"></strong>
+    <span id="hopHint"></span>
+   </div>
+   <button id="hopThrow" class="gold"><span>Бросить битку</span><kbd class="desktop">Пробел</kbd></button>
+   <button id="hopOne" class="jump" hidden><kbd class="desktop">1</kbd><svg viewBox="-20 -36 40 72"><use href="#plimsoll"/></svg>На одной</button>
+   <button id="hopTwo" class="jump" hidden><kbd class="desktop">2</kbd><svg viewBox="-38 -36 76 72"><use href="#plimsoll" x="-18"/><use href="#plimsoll" x="18"/></svg>На двух</button>
+   <div id="hopEnd" hidden>
+    <div class="city">Двор на Садовой</div>
+    <h2 id="hopResult"></h2>
+    <p id="hopSummary"></p>
+    <button class="gold" id="hopReplay">Ещё раз</button>
+    <button id="hopLeave">Вернуться во двор</button>
+   </div>
+  </div>
+ </section>
  <div id="front">
   <div id="sceneArt"></div>
   <div id="shadow"></div>
@@ -116,6 +140,8 @@
      <rect x="53.5" y="-4.5" width="2.5" height="4.2" fill="#345866"/>
      <text y="1.5">Площадка</text><text y="21" fill="#ffefd5">Парадная №3</text>
      <path d="M-1.4 18V16.6H1.4V18" fill="#ffd58c"/>
+     <path transform="translate(2.67 12.24) rotate(15)" d="M-.7 2v-4h1.4v4zM-1.42 .7h2.84V-.7h-2.84z" fill="#fff3c9" stroke="#674a34" stroke-width=".28"/>
+     <text x="13.2" y="13.18">Классики</text>
      <g id="yardHere"><path d="M-1.1 -.9L0 -3.7 1.1 -.9Z" fill="#fff"/><circle r="1.05" fill="#ec9946" stroke="#fff" stroke-width=".4"/></g>
     </svg>
     <p class="mapHelp">Дом 12 · Квартиры 41–60<br>Арка справа ведёт на Садовую</p>
@@ -146,6 +172,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=30"></script>
+<script type="module" src="./game.js?v=31"></script>
 </body>
 </html>

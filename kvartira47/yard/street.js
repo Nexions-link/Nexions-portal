@@ -1,5 +1,6 @@
+import {court} from './court.js';
 import {random,scale} from './mesh.js';
-import {sign} from './maps.js';
+import {sign} from './maps.js?v=31';
 const red=0xb64627,ochre=0xe1ae4d,blue=0x367781,green=0x3b7057,steel=0x6f7976;
 function swings(b){
  // Three rounded tubular frames like those in the Oryol newsreel.
@@ -146,7 +147,7 @@ function lineDryer(b){
 export function street(b,glows){
  const r=random(8295);
  b.flat(16,.002,0,96,100,0xffffff,'ground');
- b.at(2.67,12.55,-.26,()=>b.flat(0,.007,0,1.32,3.892,0xf9eedc,'chalk'));
+ b.at(court.x,court.z,court.yaw,()=>b.flat(0,court.y,0,court.width,court.depth,0xf9eedc,'chalk'));
  for(const a of [-1,1]){
   for(const [z,len] of [[9.6,41.2],[14.4,50.8]])b.at(0,z*a,0,()=>curb(b,len,r));
   for(const [x,len] of [[20.6,19.2],[25.4,28.8]])b.at(x*a,0,Math.PI/2,()=>curb(b,len,r));

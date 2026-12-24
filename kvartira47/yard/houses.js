@@ -1,6 +1,6 @@
-import {buildings,BAY} from './route.js?v=30';
+import {buildings,BAY} from './route.js?v=31';
 import {room} from './rooms.js';
-import {sign} from './maps.js';
+import {sign} from './maps.js?v=31';
 import {random,scale} from './mesh.js';
 
 const H=2.7,base=.52;
