@@ -1,5 +1,6 @@
 import {buildings,BAY} from './route.js?v=31';
-import {room} from './rooms.js';
+import {room} from './rooms.js?v=34';
+import {atHome} from './routine.js?v=34';
 import {sign} from './maps.js?v=31';
 import {random,scale} from './mesh.js';
 
@@ -28,11 +29,11 @@ function balcony(b,y,r){
   for(let j=0;j<3;j++)b.rect(j*.61-.71,y+1.128,1.062,.488,.704,[0x9a6358,0xc2cad9,0xddd4ba][j],'curtain');
  }
 }
-function windowBay(b,y,f,index,r,stair,hasBalcony){
+function windowBay(b,y,f,index,r,stair,hasBalcony,resident){
  const h=1.464,w=stair?1.48:1.687,cy=y+1.524;
  const color=frames[Math.floor(r()*frames.length)];
  const dark=scale(color,.62),z=-.132;
- if(!stair)room(b,y,f,index,r);
+ if(!stair)room(b,y,f,index,r,resident);
  else{
   b.light(.425);
   b.rect(0,cy,-.343,w+.42,h+.24,0x8c937f,'curtain');
@@ -113,7 +114,7 @@ function door(b,no,entry,home,glows){
   b.box(0,.153,.794,1.584,.006,.567,0x292923);
  }
 }
-function building(b,desc,id,glows){
+function building(b,desc,id,glows,homes){
  const {n,entries,first,no}=desc,r=random(231+id),width=n*BAY;
  const brick=id!==2&&id!==5,skin=brick?'brick':'concrete';
  const tint=[0xe6d2ae,0xeed3a2,0xd7d3c5,0xd8c9b4,0xd8c9b4,0xddd7ce][id];
@@ -157,7 +158,13 @@ function building(b,desc,id,glows){
      b.rect(0,y+.022,.006,BAY,.034,0x69675e);
      b.rect(-BAY/2,y+H/2,.005,.029,H,0x858279);
     }
-    windowBay(b,y,f,(j+id+f*2)%6,r,hall,bal&&f>0);
+    const index=(j+id+f*2)%6,balcony=bal&&f>0;
+    const resident=!hall&&atHome(id,j,f,index%3,balcony);
+    windowBay(b,y,f,index,r,hall,balcony,resident);
+    if(resident){
+     const [x,z]=b.point(resident.dx,resident.dz);
+     homes.push({...resident,x,y:y+resident.height,z,yaw:desc.yaw+resident.turn,wall:desc.yaw});
+    }
    }
    if(j%6===1){
     b.line([[1.26,14.28,.27],[1.26,13.75,.14],[1.26,.556,.14],[1.26,.211,.383]],.078,0x777668,10,'paint');
@@ -176,6 +183,6 @@ function building(b,desc,id,glows){
  }
  b.flush();
 }
-export function houses(b,glows){
- buildings.forEach((desc,id)=>b.at(desc.x,desc.z,desc.yaw,()=>building(b,desc,id,glows)));
+export function houses(b,glows,homes=[]){
+ buildings.forEach((desc,id)=>b.at(desc.x,desc.z,desc.yaw,()=>building(b,desc,id,glows,homes)));
 }

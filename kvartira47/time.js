@@ -15,7 +15,7 @@ export function localTime(date=new Date()){
  const ha=(15*(fractional-12)+30.31-45)*rad,lat=59.94*rad;
  const sun=Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(ha))/rad;
  const daylight=smooth(-7,10,sun),twilight=smooth(-11,-1,sun)*(1-smooth(1,12,sun));
- return {hands:[fractional*Math.PI/6,(minute+second/60)*Math.PI/30,second*Math.PI/30],
+ return {hour:fractional,hands:[fractional*Math.PI/6,(minute+second/60)*Math.PI/30,second*Math.PI/30],
   daylight,twilight,season:month===12||month<=2?'winter':month<=5?'spring':month<=8?'summer':'autumn',autoLights:hour>=18||hour<6||daylight<.29};
 }
 export function circuitOn(states,id,time){return states[id]??time.autoLights}

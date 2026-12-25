@@ -1,13 +1,15 @@
+import {newYear,clearStand} from './fir.js?v=34';
 import {vehicle} from './auto/vehicle.js?v=33';
 import {playHopscotch} from './hopscotch.js';
 import * as T from '../vendor/three.js';
 import {createRoute,X,STREET,BAY} from './route.js?v=33';
-import {builder,random} from './mesh.js';
-import {makeLight} from './light.js?v=33';
+import {builder,random} from './mesh.js?v=34';
+import {makeLight} from './light.js?v=34';
 import {textures} from './maps.js?v=31';
-import {houses} from './houses.js?v=31';
-import {playground,street} from './street.js?v=33';
-import {avenue} from './avenue.js?v=33';
+import {houses} from './houses.js?v=34';
+import {playground,street} from './street.js?v=34';
+import {neighbours} from './neighbours.js?v=34';
+import {avenue} from './avenue.js?v=34';
 import {cars} from './cars.js?v=33';
 import {plants} from './plants.js?v=33';
 
@@ -50,30 +52,38 @@ export async function makeYard(loader,shared,renderer){
  const assets=await textures(loader,shared);
  const light=makeLight(scene,assets.maps),b=builder(scene,light.material,route,assets.shade);
  const frustum=new T.Frustum(),clip=new T.Matrix4();
- let lights,snow,auto;
+ const tree=newYear(scene,light);
+ let lights,snow,auto,locals;
  function dispose(){
   renderer.domElement.removeEventListener('webglcontextrestored',light.invalidate);
-  auto?.dispose();
+  tree.dispose();locals?.dispose();auto?.dispose();
   for(const object of scene.children)if(!object.isSprite)object.geometry?.dispose();
   snow?.dispose();lights?.dispose();light.dispose();assets.dispose();
  }
  try{
   await yieldFrame();
-  houses(b,glows);
+  const homes=[];
+  houses(b,glows,homes);
   await yieldFrame();
-  street(b,glows);avenue(b,glows);playground(b);cars(b,true);
+  street(b,glows);avenue(b,glows);playground(b,true);cars(b,true);
   await yieldFrame();
   plants(b);b.flush();auto=vehicle(scene,route);
+  locals=neighbours(scene,light,homes);
   lights=halos(scene,glows);snow=flurries(scene);
   renderer.domElement.addEventListener('webglcontextrestored',light.invalidate);
  }catch(e){dispose();throw e}
- return {free:(x,z,r)=>route.free(x,z,r)&&!auto.blocked(x,z,r),height:route.height,dispose,playHopscotch,auto,
+ return {free:(x,z,r)=>route.free(x,z,r)&&!auto.blocked(x,z,r)&&!tree.blocked(x,z,r),height:route.height,dispose,playHopscotch,auto,
+  clearStand,
+  get caption(){return locals.caption},
+  get visibleMotion(){return locals.visibleMotion},
   render(renderer,camera,actual,quality,t,reduced){
    lights.update(actual);snow.update(actual,t,reduced,auto.state);auto.update(actual,t);
    // Building sections are long and shallow. A sphere around one would
    // still intersect the camera frustum when the entire facade is behind it.
    for(const m of scene.children)if(m.isMesh&&m.geometry.boundingBox)m.visible=true;
-   light.update(renderer,actual,quality,t,camera.position.x,auto.state);
+   tree.update(actual,reduced?0:t,renderer);
+   light.update(renderer,actual,quality,reduced?0:t,camera.position.x,auto.state);
+   locals.update(actual,t,reduced,camera,auto.state.seated,quality);
    auto.mirror(renderer,camera,t,quality);
    camera.updateMatrixWorld();
    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));

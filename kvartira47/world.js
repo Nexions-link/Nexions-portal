@@ -2,7 +2,7 @@ import {windowGlintShader} from './window-glints.js?v=16';
 import {makeStairwell} from './stairwell.js?v=30';
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
-import {circuits,circuitOn,localTime} from './time.js?v=6';
+import {circuits,circuitOn,localTime} from './time.js?v=34';
 import {windows,tulleKey,TULLE_INNER,TULLE_OUTER,TULLE_OPEN_EDGE} from './tulle.js?v=7';
 import {doors,angleOf,pinX,pinZ,fridgeZ,inSwing} from './fridge.js';
 
@@ -514,7 +514,7 @@ export async function makeWorld(canvas,progress){
  let neighbor,yard,buildingYard;
  function prepareYard(){
   if(yard)return Promise.resolve(yard);
-  return buildingYard??=import('./yard/scene.js?v=33')
+  return buildingYard??=import('./yard/scene.js?v=34')
    .then(m=>m.makeYard(loader,new Map(textures).set('print',stairwell.print),renderer)).then(scene=>yard=scene)
    .finally(()=>{buildingYard=null});
  }

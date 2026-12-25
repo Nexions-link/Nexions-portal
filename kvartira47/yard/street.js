@@ -3,7 +3,18 @@ import {avenue,bay,innerZ,outerZ,recess,ring,stalls} from './road.js';
 import {random,scale} from './mesh.js';
 import {sign} from './maps.js?v=31';
 const red=0xb64627,ochre=0xe1ae4d,blue=0x367781,green=0x3b7057,steel=0x6f7976;
-function swings(b){
+export const swingFrame=[-4.73,.633,-.162],sandpit=[3.578,4.296,-.25],pivot=2.226;
+export const benches=[[-5.8,5.49,Math.PI-.2],[-7,-4,.71],[8.1,-4.56,-.801],[8.834,3.89,-1.83]];
+export function swingSeat(b,x=0){
+ for(const a of [-1,1]){
+  const u=x+.344*a;
+  b.line([[u,pivot,0],[u,.501,0],[u,.501,.224]],.021,x===0?red:green,7);
+  b.line([[u,.503,-.197],[u,.884,-.191],[u,.856,.175],[u,.507,.18]],.017,green);
+ }
+ for(let i=0;i<3;i++)b.box(x,.522,.148-i*.137,.693,.043,.131,i%2?ochre:red);
+ b.box(x,.761,-.186,.678,.194,.039,red);
+}
+function swings(b,moving){
  // Three rounded tubular frames like those in the Oryol newsreel.
  for(let j=-1;j<=1;j++){
   const x=j*1.58,clr=j===0?blue:ochre;
@@ -20,12 +31,9 @@ function swings(b){
    b.block(k,0,.15,.15);b.contact(k,0,.54,.52);
    const u=x+.344*a;
    b.tube([u,2.226,-.066],[u,2.226,.065],.061,steel,.061,8);
-   b.line([[u,2.237,0],[u,.501,0],[u,.501,.224]],.021,j===0?red:green,7,'paint');
-   b.line([[u,.503,-.197],[u,.884,-.191],[u,.856,.175],[u,.507,.18]],.017,green);
   }
-  b.line([[x-.679,2.227,0],[x+.679,2.227,0]],.034,clr,7);
-  for(let i=0;i<3;i++)b.box(x,.522,.148-i*.137,.693,.043,.131,i%2?ochre:red,'paint');
-  b.box(x,.761,-.186,.678,.194,.039,red,'paint');
+  b.line([[x-.679,pivot,0],[x+.679,pivot,0]],.034,clr,7);
+  if(j||!moving)swingSeat(b,x);
   b.contact(x,0,.968,1.58,.42);b.block(x,0,.736,.486);
  }
 }
@@ -90,10 +98,10 @@ function carousel(b){
  });
  b.block(0,0,1.88,1.88);b.contact(0,0,2.391,2.391,.73);
 }
-export function playground(b){
- b.at(-4.73,.633,-.162,()=>swings(b));
+export function playground(b,moving=false){
+ b.at(...swingFrame,()=>swings(b,moving));
  b.at(3.156,-.401,.663,()=>slide(b));
- b.at(3.578,4.296,-.25,()=>sandbox(b));
+ b.at(...sandpit,()=>sandbox(b));
  b.at(-1.277,-3.893,.191,()=>carousel(b));
  b.flush();
 }
@@ -191,7 +199,7 @@ export function street(b,glows){
   for(const d of [-1,1])b.at(14.82*d,7.82*a,d>0?Math.PI:0,()=>lamp(b,glows));
   for(const x of [-18.62,-9.9,9.97,18.62])b.at(x,(Math.abs(x)>17?17.4:18.04)*a,a>0?Math.PI:0,()=>bench(b,a>0?green:blue));
  }
- for(const [x,z,yaw] of [[-5.8,5.49,Math.PI-.2],[-7,-4,.71],[8.1,-4.56,-.801],[8.834,3.89,-1.83]])
+ for(const [x,z,yaw] of benches)
   b.at(x,z,yaw,()=>bench(b,scale(0xa34d29,.94+r()*.06)));
  b.at(-15.76,-3.84,1.19,()=>lineDryer(b));
  for(const [x,z] of [[-6.69,11.936],[15.38,-12.982],[-23.56,-2.3],[22.73,6.8]]){

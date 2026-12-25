@@ -13,7 +13,7 @@ const unit=a=>{const d=Math.hypot(...a)||1;return a.map(x=>x/d)};
 const up=[0,1,0],uv01=[0,0,1,1];
 export function builder(scene,materials,route,shade){
  const parts=new Map(),origin=[0,0,1,0];
- let [ox,oz,c,s]=origin,energy=0;
+ let [ox,oz,c,s]=origin,energy=0,jointIndex;
  function at(x,z,yaw,fn){
   const save=[ox,oz,c,s];
   [ox,oz]=point(x,z);
@@ -26,6 +26,7 @@ export function builder(scene,materials,route,shade){
  function block(x,z,w,d,porch=false){route.block(...point(x,z),w,d,Math.atan2(s,c),porch)}
  function contact(x,z,w,d,opacity=.58){shade(...point(x,z),w,d,opacity,-Math.atan2(s,c))}
  function light(value){energy=value}
+ function joint(index){jointIndex=index}
  function face(a,b,f,d,col,mat='plain',uv=uv01,normals){
   let g=parts.get(mat);
   if(!g){
@@ -41,6 +42,7 @@ export function builder(scene,materials,route,shade){
    const rgb=Array.isArray(col)?col[i]:col;
    g.color.push((rgb>>16)&255,(rgb>>8)&255,rgb&255);
    g.e.push(Math.round(energy*255));
+   if(jointIndex!==undefined)(g.joints??=[]).push(jointIndex);
   }
   const [l,j,r,k]=uv;
   g.uv.push(l,j,r,j,r,k,l,k);
@@ -90,6 +92,7 @@ export function builder(scene,materials,route,shade){
    geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
    geo.setAttribute('tint',new T.Uint8BufferAttribute(b.color,3,true));
    geo.setAttribute('energy',new T.Uint8BufferAttribute(b.e,1,true));
+   if(b.joints)geo.setAttribute('joint',new T.Uint8BufferAttribute(b.joints,1));
    geo.setIndex(b.i);geo.computeBoundingBox();
    const mesh=new T.Mesh(geo,materials(name));
    mesh.name=name;mesh.matrixAutoUpdate=false;
@@ -98,5 +101,5 @@ export function builder(scene,materials,route,shade){
   }
   parts.clear();
  }
- return {at,point,block,contact,light,face,rect,flat,box,tube,line,flush};
+ return {at,point,block,contact,light,joint,face,rect,flat,box,tube,line,flush};
 }

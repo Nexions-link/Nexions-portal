@@ -1,3 +1,5 @@
+import {fir} from './fir.js?v=34';
+import {actorMaterial} from './people-light.js?v=34';
 import {court} from './court.js';
 import {roadShader} from './road.js';
 import * as T from '../vendor/three.js';
@@ -97,6 +99,7 @@ const solid=`
   vec3 n=normalize(N),v=normalize(cameraPosition-pos);
   if(dot(v,n)<0.)n=-n;
   vec4 tex=texture2D(surface,st);
+  if(kind==22&&tex.a<.34)discard;
   if(kind==17&&tex.a<.41)discard;
   if(kind==20&&tex.a<.38)discard;
   vec3 base=paint*tex.rgb;
@@ -121,6 +124,7 @@ const solid=`
    base=mix(base,base*vec3(1.53,.956,.57),fall);
    if(winter>.5)base=mix(base*.55,vec3(.84,.89,.95),.88*smoothstep(.65,.89,tex.r));
   }
+  if(kind==22)leaf=1.;
   if(kind==6){ // silver birch
    float streak=texture2D(grain,st*vec2(1.3,4.8)).r;
    float k=smoothstep(.28,.41,streak+.26*(tex.g-.57));
@@ -180,10 +184,33 @@ const solid=`
    if(kind==18)col=tex.rgb*paint*(.56+.39*day+.48*night);
    if(kind==19)col=base*(.75+.25*day+.31*night);
    if(kind==14)col=paint*(.29+.49*day+1.17*bulb);
+   if(kind==21){
+    // A low-resolution football broadcast behind the glass of the CRT.
+    vec2 uv=floor(st*vec2(112.,84.))/vec2(112.,84.);
+    uv.x+=.16*sin(time*.43);
+    vec3 pitch=vec3(.16,.52,.31)+.05*step(.5,fract(uv.x*8.));
+    if(abs(uv.x-.5)<.008||abs(length(uv-vec2(.5))-.21)<.008)pitch=vec3(.86,.91,.78);
+    vec2 p=uv-vec2(.13*sin(time),.085*cos(2.*time));
+    if(length(fract(p*vec2(3.,4.))-.5)<.129)pitch=p.y<.5?vec3(1.,.31,.2):vec3(.86);
+    col=(pitch+vec3(.13,.18,.26))*(.92+.08*sin(st.y*263.))+.04*sin(time*2.);
+   }
   }else{
    ao=.78+.22*smoothstep(0.,.47,pos.y);
    col=light(base,n,ao,leaf);
    if(kind==14)col=paint*(.64+night*1.12);
+   if(kind==22){
+    float fleck=.5+.5*sin(pos.x*8.+pos.z*6.+1.97*time);
+    col+=base*night*vec3(.39,.32,.195)*(.66+.34*fleck);
+   }
+   if(kind==23){
+    float spec=pow(max(0.,dot(r,normalize(vec3(-.32,.82,.57)))),20.);
+    col=base*vec3(1.,.945,.84)*(.684+.26*day+.24*n.y)+sky(r)*.225+vec3(.94,.83,.65)*spec;
+    col+=base*edge*.42;
+   }
+   if(kind==24)col+=base*night*.31;
+   if(kind==25)col=base*1.32+.14;
+   if(kind==26)col=base*1.08+vec3(.09,.023,.009)*(1.+n.y);
+
    if(kind==20)col=mix(col,base,.46);
    if(kind==15||kind==16||kind==13){
     float spec=pow(max(0.,dot(r,sun)),58.);
@@ -249,11 +276,18 @@ const ground=`
    ao*=1.-.38*arch;
    if(p.x>40.2)ao=texture2D(occlusion,(p-vec2(16.,0.))/vec2(96.,-44.)+.5).r;
   }
-  gl_FragColor=vec4(air(light(col,vec3(0.,1.,0.),ao,0.),pos),1.);
+  vec3 lit=light(col,vec3(0.,1.,0.),ao,0.);
+  if(winter>.5){
+   float d=distance(p,vec2(${fir.x},${fir.z}));
+   lit*=.48+.52*smoothstep(.35,3.8,d);
+   lit+=col*night*vec3(.33,.178,.06)*(1.-smoothstep(.0,3.5,abs(d-2.16)));
+  }
+  gl_FragColor=vec4(air(lit,pos),1.);
  }`;
 
 const modes={brick:1,concrete:2,plain:3,branch:4,grass:5,birch:6,bark:7,wood:8,lace:9,
- curtain:10,paint:11,pane:12,windshield:13,lit:14,car:15,chrome:16,print:17,frost:18,videoShop:19,chalk:20};
+ curtain:10,paint:11,pane:12,windshield:13,lit:14,car:15,chrome:16,print:17,frost:18,videoShop:19,chalk:20,broadcast:21,
+ fir:22,bauble:23,cord:24,bulb:25,ruby:26};
 export function makeLight(scene,maps){
  const sun=new T.Vector3(-.78,.94,.41).normalize(),center=new T.Vector3(0,5,0);
  const ortho=new T.OrthographicCamera(-35,35,32,-32,.5,120);
@@ -285,6 +319,11 @@ export function makeLight(scene,maps){
   }
   return materials.get(name);
  }
+ let firDepth;
+ function setFir(tex){
+  maps.fir=tex;
+  firDepth=new T.MeshDepthMaterial({side:T.DoubleSide,map:tex,alphaTest:.34});
+ }
  const mobile=matchMedia('(pointer:coarse)').matches;
  let target,lastWinter,streetShadow=false;
  function bake(renderer,res,winter){
@@ -297,7 +336,7 @@ export function makeLight(scene,maps){
    for(const m of scene.children){
     saved.push([m,m.material,m.visible]);
     if(!m.isMesh||m===skyMesh||m.material.transparent||m.name==='grass'||m.name==='ground'||m.name==='print'||m.name==='chalk')m.visible=false;
-    else m.material=m.name==='branch'?leafDepth:depth;
+    else m.material=m.name==='branch'?leafDepth:m.name==='fir'?firDepth:depth;
    }
    renderer.setRenderTarget(target);renderer.render(scene,ortho);
    u.sunDepth.value=target.depthTexture;u.texel.value=1/res;lastWinter=winter;
@@ -325,8 +364,9 @@ export function makeLight(scene,maps){
   }
   if(actual.daylight>.01||!target)bake(renderer,quality==='low'?1024:quality==='high'?3072:mobile?1536:2048,winter);
  }
- return {material,update,invalidate(){lastWinter=undefined},dispose(){
-  target?.dispose();depth.dispose();leafDepth.dispose();skyMesh.material.dispose();
+ const actor=(joints,room=0)=>actorMaterial(common+lighting,u,maps.print,joints,room);
+ return {material,actor,update,setFir,invalidate(){lastWinter=undefined},dispose(){
+  target?.dispose();firDepth?.dispose();maps.fir?.dispose();depth.dispose();leafDepth.dispose();skyMesh.material.dispose();
   for(const m of materials.values())m.dispose();
  }};
 }

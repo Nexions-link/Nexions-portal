@@ -1,9 +1,10 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=33';
+import {makeWorld} from './world.js?v=34';
+import {views} from './yard/routine.js?v=34';
 import {pad} from './door.js?v=46-hall29';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
-import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=6';
+import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=34';
 import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=32';
 import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
 import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
@@ -13,10 +14,7 @@ import {yardSpawn,yardName,yardAim} from './yard/route.js?v=33';
 import {ring,stalls} from './yard/road.js';
 const playerRadius=.173;
 const fromYard=()=>({...floorSpawn(0),x:1.55,z:-.76,yaw:Math.PI,pitch:-.11});
-const yardView=()=>id('yardTime').value==='now'?actual:{
- season:'summer',daylight:id('yardTime').value==='day'?1:.14,twilight:id('yardTime').value==='day'?0:.67,
- autoLights:id('yardTime').value==='evening'
-};
+const yardView=()=>views[id('yardTime').value]??actual;
 const $=s=>document.querySelector(s), id=s=>document.getElementById(s);
 const touch=matchMedia('(pointer:coarse),(hover:none),(max-width:560px)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -362,6 +360,9 @@ function aim(sx=0,sy=0,loose=false){
  return best;
 }
 function prompt(){
+ const line=player.yard&&!car()?.active?world.yard.caption:'';
+ const caption=id('benchLine');
+ if(caption.textContent!==line)caption.textContent=line;
  if(car()?.active)return;
  const next=aim();
  if(focus?.id!==next?.id||focus?.prop!==next?.prop||focus?.number!==next?.number){
@@ -403,6 +404,7 @@ async function crossTo(destination){
  const veil=id('crossfade');veil.classList.remove('crossing');void veil.offsetWidth;veil.classList.add('crossing');
  keySet.clear();dx=0;dz=0;stickId=null;$('#joy i').style.transform='';
  dirty=true;effect('doorway');updateRoom();
+ id('benchLine').textContent='';
  if(player.yard)tip(car().state.travelled?'Красные «Жигули» отмечены на плане двора. Классики справа.':
   touch?'Слева у красных «Жигулей» можно сесть за руль. Классики справа.':'Красные «Жигули» слева · E — за руль · Классики справа · M — план двора',4800);
 }
@@ -652,6 +654,8 @@ function frame(now){
  const dt=clamp((now-last)*.001,0,.25);last=now;clock+=dt;
  const changed=wallSecond;syncTime();const wallTick=changed!==wallSecond;
  const auto=car();
+ const outside=player.yard?yardView():actual;
+ if(player.yard&&!auto?.active&&outside.season==='winter')world.yard.clearStand(player,playerRadius);
  const moving=player.yard&&(Math.abs(dx)+Math.abs(dz)>.075||keySet.size>0||auto?.active);
  if(auto?.active){
   for(let i=0,k=Math.ceil(dt/.025);i<k;i++)dirty=auto.step(player,dt/k,clock,keySet,reduced)||dirty;
@@ -664,9 +668,10 @@ function frame(now){
  const maxRate=auto?.seated&&!auto.driving?30:id('quality').value==='low'?30:60;
  syncTv();
  const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
- const outside=player.yard?yardView():actual;
- const idleAnimation=!player.neighbor&&!reduced&&(!player.yard||outside.season==='winter');
- if((dirty||animated||(idleAnimation&&now-prevDraw>107))&&now-prevDraw>1000/maxRate-1.6){
+ const people=player.yard&&world.yard?.visibleMotion;
+ const idleAnimation=!player.neighbor&&!reduced&&(!player.yard||outside.season==='winter'||people);
+ const interval=people?(id('quality').value==='low'?66:42):107;
+ if((dirty||animated||(idleAnimation&&now-prevDraw>=interval-1))&&now-prevDraw>1000/maxRate-1.6){
   world.draw(player,clock,states,auto?.seated?auto.driving:moving||dirty&&!wallTick,outside,wallSecond);prompt();prevDraw=now;dirty=false;
  }
 }
