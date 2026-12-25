@@ -1,3 +1,4 @@
+import {winterLap,winterPath} from './holiday.js?v=35';
 import * as T from '../vendor/three.js';
 import {awake,lap,playgroundPath,conversation} from './routine.js?v=34';
 import {appearance,figure} from './figures.js?v=34';
@@ -25,20 +26,26 @@ export function outdoorCast(){
  }
  return people;
 }
-function chase(runners,eye,time,dt,reduced){
+function chase(runners,eye,time,dt,reduced,winter){
+ const length=winter?winterLap:lap,track=winter?winterPath:playgroundPath;
+ // Keep the relative spacing when switching scenes, even across the seam.
  for(const p of runners){
-  const path=playgroundPath(p.distance),other=runners[1-runners.indexOf(p)];
+  if(p.trackLength!==length)p.distance*=length/(p.trackLength??lap);
+  p.trackLength=length;
+ }
+ for(const p of runners){
+  const path=track(p.distance),other=runners[1-runners.indexOf(p)];
   const dx=eye.x-path.x,dz=eye.z-path.z;
   const close=Math.hypot(dx,dz)<.94&&dx*Math.sin(path.yaw)+dz*Math.cos(path.yaw)>-.162;
-  const gap=(other.distance-p.distance+lap)%lap;
+  const gap=(other.distance-p.distance+length)%length;
   const speed=close||gap<1.1||reduced?0:1;
   p.pace+=(speed-p.pace)*Math.min(1,dt*12);
   if(reduced)p.pace=0;
   p.wave=close&&!reduced?1:0;
-  p.distance=(p.distance+dt*p.pace*(2.18+.35*Math.sin(1.63*time+p.seed)))%lap;
-  Object.assign(p,playgroundPath(p.distance));
+  p.distance=(p.distance+dt*p.pace*(2.18+.35*Math.sin(1.63*time+p.seed)))%length;
+  Object.assign(p,track(p.distance));
   // Use a whole number of strides per lap, including across the seam.
-  p.stride=2*Math.PI*p.distance/lap*(p.seed===8?13:14);
+  p.stride=2*Math.PI*p.distance/length*(p.seed===8?13:14);
   p.hip=.916-p.pace*(.073-.038*Math.cos(2*p.stride-2.45));
   p.y=.003+p.hip*p.size;
  }
@@ -98,7 +105,7 @@ export function neighbours(scene,light,homes){
   const time=reduced?0:t,eye=camera.position;
   const dt=last===undefined||reduced?0:Math.min(.15,Math.max(0,t-last));last=t;
   const playing=awake(runners[0],hour);
-  if(playing)chase(runners,eye,time,dt,reduced);
+  if(playing)chase(runners,eye,time,dt,reduced,winter);
   support.rotation.x=playing?-.386*Math.sin(time*2.36):0;
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));

@@ -1,4 +1,4 @@
-import {fir} from './fir.js?v=34';
+import {fir,smallFirs} from './holiday.js?v=35';
 import {actorMaterial} from './people-light.js?v=34';
 import {court} from './court.js';
 import {roadShader} from './road.js';
@@ -82,6 +82,12 @@ const lighting=`
   vec3 direct=mix(vec3(1.04,.956,.777),vec3(.71,.68,.63),winter);
   vec3 col=base*(ambient+day*visibility*diffuse*direct+lamps(pos)*vec3(1.14,.748,.36));
   col+=dusk*base*vec3(.16,.078,.04);
+  if(winter>.5&&night>.0){
+   vec3 tree=vec3(${fir.x},clamp(pos.y,2.,9.),${fir.z})-pos;
+   float scatter=1.-smoothstep(2.,9.2,length(tree));
+   float warm=.23+.77*max(0.,dot(n,normalize(tree)));
+   col+=base*night*vec3(1.,.51,.18)*scatter*warm;
+  }
   if(headlights>0.){
    vec2 delta=pos.xz-carPose.xy;
    float along=dot(delta,-carPose.zw);
@@ -99,7 +105,7 @@ const solid=`
   vec3 n=normalize(N),v=normalize(cameraPosition-pos);
   if(dot(v,n)<0.)n=-n;
   vec4 tex=texture2D(surface,st);
-  if(kind==22&&tex.a<.34)discard;
+  if((kind==22||kind==27)&&tex.a<.34)discard;
   if(kind==17&&tex.a<.41)discard;
   if(kind==20&&tex.a<.38)discard;
   vec3 base=paint*tex.rgb;
@@ -200,7 +206,8 @@ const solid=`
    if(kind==14)col=paint*(.64+night*1.12);
    if(kind==22){
     float fleck=.5+.5*sin(pos.x*8.+pos.z*6.+1.97*time);
-    col+=base*night*vec3(.39,.32,.195)*(.66+.34*fleck);
+    col+=base*night*vec3(.61,.345,.148)*(.53+.47*fleck);
+    col+=vec3(.085,.028,.008)*night*fleck;
    }
    if(kind==23){
     float spec=pow(max(0.,dot(r,normalize(vec3(-.32,.82,.57)))),20.);
@@ -208,7 +215,12 @@ const solid=`
     col+=base*edge*.42;
    }
    if(kind==24)col+=base*night*.31;
-   if(kind==25)col=base*1.32+.14;
+   if(kind==27){
+    float wash=.82+.17*day+.24*night+.06*abs(n.y);
+    col=base*wash*mix(vec3(1.),vec3(1.09,.948,.81),night);
+    col+=vec3(.035,.013,.008)*night;
+   }
+   if(kind==25)col=base*1.19+.07;
    if(kind==26)col=base*1.08+vec3(.09,.023,.009)*(1.+n.y);
 
    if(kind==20)col=mix(col,base,.46);
@@ -279,15 +291,19 @@ const ground=`
   vec3 lit=light(col,vec3(0.,1.,0.),ao,0.);
   if(winter>.5){
    float d=distance(p,vec2(${fir.x},${fir.z}));
-   lit*=.48+.52*smoothstep(.35,3.8,d);
-   lit+=col*night*vec3(.33,.178,.06)*(1.-smoothstep(.0,3.5,abs(d-2.16)));
+   float small=100.;
+   ${smallFirs.map(t=>'small=min(small,distance(p,vec2('+t.x+','+t.z+')));').join('\n   ')}
+   float bounce=1.-smoothstep(2.4,6.9,d+rough*.36);
+   float pool=1.-smoothstep(.22,2.38,small+rough*.23);
+   lit+=col*night*vec3(.69,.326,.083)*(bounce+.71*pool);
+   lit*=.57+.43*smoothstep(.10,.85,min(d-2.26,small));
   }
   gl_FragColor=vec4(air(lit,pos),1.);
  }`;
 
 const modes={brick:1,concrete:2,plain:3,branch:4,grass:5,birch:6,bark:7,wood:8,lace:9,
  curtain:10,paint:11,pane:12,windshield:13,lit:14,car:15,chrome:16,print:17,frost:18,videoShop:19,chalk:20,broadcast:21,
- fir:22,bauble:23,cord:24,bulb:25,ruby:26};
+ fir:22,bauble:23,cord:24,bulb:25,ruby:26,fair:27};
 export function makeLight(scene,maps){
  const sun=new T.Vector3(-.78,.94,.41).normalize(),center=new T.Vector3(0,5,0);
  const ortho=new T.OrthographicCamera(-35,35,32,-32,.5,120);
@@ -319,9 +335,10 @@ export function makeLight(scene,maps){
   }
   return materials.get(name);
  }
- let firDepth;
- function setFir(tex){
-  maps.fir=tex;
+ let firDepth,fairDepth;
+ function setFir(tex,fair){
+  maps.fir=tex;maps.fair=fair;
+  fairDepth=new T.MeshDepthMaterial({side:T.DoubleSide,map:fair,alphaTest:.34});
   firDepth=new T.MeshDepthMaterial({side:T.DoubleSide,map:tex,alphaTest:.34});
  }
  const mobile=matchMedia('(pointer:coarse)').matches;
@@ -336,7 +353,7 @@ export function makeLight(scene,maps){
    for(const m of scene.children){
     saved.push([m,m.material,m.visible]);
     if(!m.isMesh||m===skyMesh||m.material.transparent||m.name==='grass'||m.name==='ground'||m.name==='print'||m.name==='chalk')m.visible=false;
-    else m.material=m.name==='branch'?leafDepth:m.name==='fir'?firDepth:depth;
+    else m.material=m.name==='branch'?leafDepth:m.name==='fir'?firDepth:m.name==='fair'?fairDepth:depth;
    }
    renderer.setRenderTarget(target);renderer.render(scene,ortho);
    u.sunDepth.value=target.depthTexture;u.texel.value=1/res;lastWinter=winter;
@@ -366,7 +383,7 @@ export function makeLight(scene,maps){
  }
  const actor=(joints,room=0)=>actorMaterial(common+lighting,u,maps.print,joints,room);
  return {material,actor,update,setFir,invalidate(){lastWinter=undefined},dispose(){
-  target?.dispose();firDepth?.dispose();maps.fir?.dispose();depth.dispose();leafDepth.dispose();skyMesh.material.dispose();
+  target?.dispose();firDepth?.dispose();maps.fir?.dispose();fairDepth?.dispose();maps.fair?.dispose();depth.dispose();leafDepth.dispose();skyMesh.material.dispose();
   for(const m of materials.values())m.dispose();
  }};
 }

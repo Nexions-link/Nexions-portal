@@ -514,7 +514,7 @@ export async function makeWorld(canvas,progress){
  let neighbor,yard,buildingYard;
  function prepareYard(){
   if(yard)return Promise.resolve(yard);
-  return buildingYard??=import('./yard/scene.js?v=34')
+  return buildingYard??=import('./yard/scene.js?v=35')
    .then(m=>m.makeYard(loader,new Map(textures).set('print',stairwell.print),renderer)).then(scene=>yard=scene)
    .finally(()=>{buildingYard=null});
  }

@@ -1,6 +1,6 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=34';
+import {makeWorld} from './world.js?v=35';
 import {views} from './yard/routine.js?v=34';
 import {pad} from './door.js?v=46-hall29';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
@@ -10,7 +10,7 @@ import {makeTvPlayer,tvLevel} from './tv-player.js?v=18';
 import {loadCassette,storeCassette,eraseCassette} from './tv-cassette.js?v=18';
 import {doors,inSwing,blockedByDoor,advanceDoors} from './fridge.js';
 import {stairSpawn,stairGround,floorSpawn,location as stairName,doorPlan,stairAim,EYE} from './stair-route.js?v=10';
-import {yardSpawn,yardName,yardAim} from './yard/route.js?v=33';
+import {yardSpawn,yardName,yardAim} from './yard/route.js?v=35';
 import {ring,stalls} from './yard/road.js';
 const playerRadius=.173;
 const fromYard=()=>({...floorSpawn(0),x:1.55,z:-.76,yaw:Math.PI,pitch:-.11});
@@ -408,9 +408,17 @@ async function crossTo(destination){
  if(player.yard)tip(car().state.travelled?'Красные «Жигули» отмечены на плане двора. Классики справа.':
   touch?'Слева у красных «Жигулей» можно сесть за руль. Классики справа.':'Красные «Жигули» слева · E — за руль · Классики справа · M — план двора',4800);
 }
-id('toYard').onclick=()=>{backToMenu=false;closeDialog();crossTo(yardSpawn())};
+id('toYard').onclick=()=>{backToMenu=false;closeDialog();crossTo(yardSpawn(yardView().season))};
 id('toStair').onclick=()=>{backToMenu=false;closeDialog();crossTo(fromYard())};
-id('yardTime').onchange=()=>{dirty=true};
+id('yardTime').onchange=()=>{
+ // Respect the player's own camera once they start exploring.
+ const p=yardSpawn(),w=yardSpawn('winter');
+ if(player.x===p.x&&player.z===p.z&&[p,w].some(s=>s.yaw===player.yaw&&s.pitch===player.pitch)){
+  const {yaw,pitch}=yardSpawn(yardView().season);
+  Object.assign(player,{yaw,pitch});
+ }
+ dirty=true;
+};
 view.addEventListener('wheel',e=>{
  if(!active||paused||!player.yard)return;
  e.preventDefault();setZoom(clamp(world.camera.zoom*Math.exp(-.0018*e.deltaY*(e.deltaMode?18:1)),1,3));
@@ -491,7 +499,7 @@ function act(item=focus,sx=0,sy=0){
   return;
  }
  if(k==='hopscotch'){playChalk();return}
- if(k==='street'){crossTo(yardSpawn());return}
+ if(k==='street'){crossTo(yardSpawn(yardView().season));return}
  if(k==='enterStair'){crossTo(fromYard());return}
  const [label,message,switchOff]=items[k];
  if(k==='album'||k==='notices'){

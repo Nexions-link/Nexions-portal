@@ -67,67 +67,125 @@ function bauble(b,y,i){
   [.04,.174,gold],[.097,.151],[.154,.093],[.176,.008]],paint,12);
  return .174;
 }
+function bell(b,y){
+ profile(b,y,[[-.174,.2],[-.136,.206,cream],[-.099,.159],[-.02,.133],[.117,.106],
+  [.162,.073,scarlet],[.163,.015]],gold);
+ disk(b,0,y-.202,0,.043,scarlet,8);
+ for(const side of [-1,1]){
+  const a=[0,y+.151,.057];
+  b.face(a,[side*.146,y+.284,.044],[side*.164,y+.14,.023],a,scarlet,'bauble');
+ }
+ return .169;
+}
+function finial(b,y){
+ profile(b,y,[[-.37,.003],[-.105,.06],[.01,.128,0xbc2252],[.044,.138,gold],[.066,.136,cream],
+  [.121,.114,0xe0304b],[.144,.071],[.205,.078,0xc93241],[.26,.016]],gold);
+ return .26;
+}
+
+const lamps=[0xffae38,0xffd385,0xff712c,0xffefbf,0xff3545,0xffae32,0xffffeb,0xff8927,0xffcd81,
+ 0xff5143,0xffeac1,0xc1ddff,0xffb335,0xfffbea,0xff9951,0xff5372,0xffd044,0xfff8d7,0x71e5ae];
+function bulb(b,lights,p,paint,size,phase){
+ const [x,y,z]=p,r=.043*size;
+ b.tube([x,y+r*.96,z],[x,y-r,z],r*.72,paint,r,5,'bulb',false);
+ lights.push([x,y,z,paint,size,phase]);
+}
+
+// Lights strung lengthwise from the crown. Each run has its own drift,
+// spacing, colour group and phase, as if wired by hand.
 export function trim(b,radius,rand){
- const lights=[],toys=[clock,bauble,rocket,bauble,icicle,corn,bauble,mushroom,icicle,bauble];
+ const lights=[],gaps=[];
+ const toys=[clock,bauble,finial,mushroom,bauble,rocket,icicle,corn,bauble,icicle,bauble,bell,finial,
+  icicle,rocket,bauble,mushroom,icicle,corn,clock,bauble,finial,bell,bauble,icicle,corn,bauble,bauble];
+ // Leave the dials and painted details visible. Run wires behind the
+ // outlines of the hanging toys.
+ const underToy=(a,y)=>gaps.some(([angle,h,r])=>Math.abs(h-y)<.34&&
+  Math.abs(Math.sin(.5*(a-angle)))*2*r<.239);
  let index=0;
- for(const [tier,y,count] of [[0,2.77,17],[1,3.98,15],[2,5.09,12],[3,6.17,10],[4,7.23,7],[5,8.24,4]]){
+ for(const [tier,y,count] of [[0,2.29,14],[1,3.54,13],[2,4.76,12],[3,5.94,11],
+    [4,7.11,9],[5,8.35,8],[6,9.42,6],[7,10.48,4],[8,11.38,3]]){
   for(let i=0;i<count;i++){
-   const h=y+(rand()-.5)*.298,a=tau*(i+tier*.427)/count;
-   const r=radius(h+.284)+.051;
+   const h=y+(rand()-.5)*.62,a=tau*(i+tier*.427)/count+(rand()-.5)*.14;
+   const r=radius(h)+.135;
+   gaps.push([a,h,r]);
    const [x,,z]=point(r,h,a);
-   b.at(x,z,a+(rand()-.5)*.47,()=>{
+   b.at(x,z,a+(rand()-.5)*.7,()=>{
     const top=h+toys[index%toys.length](b,h,tier+i);
     b.tube([0,top-.006,0],[0,top+.051,0],.038,gold,.034,7,'bauble');
-    b.line([[0,top+.051,0],[0,top+.258,-.253]],.009,0xeccc72,4,'bauble');
+    b.line([[0,top+.051,0],[0,top+.266,-.21]],.008,0xeccc72,3,'bauble');
    });
    index++;
   }
  }
- // Sagging loops of fine cord. Lamps and their light share identical centres.
- const lamps=[0xff381c,0xffcc37,0x42c8fa,0xff8137,0x46ed7d,0xff4664,0xffeb89];
- for(let k=0;k<6;k++){
-  const h=3.56+k*1.019,loops=10-k,steps=loops*8;
+ for(let j=0;j<20;j++){
+  const phase=rand()*tau,run=41+Math.round(rand()*14);
+  const end=j%2?9.6+rand()*1.34:j%4?11.33+rand()*.49:12.05;
+  const start=1.14+rand()*.31;
   let previous;
-  for(let i=0;i<=steps;i++){
-   const a=tau*i/steps+k*.32;
-   const y=h-.357*Math.sin(i*Math.PI/8)**2+.083*Math.sin(3*a);
-   const p=point(radius(y)+.096,y,a);
-   if(previous)b.tube(previous,p,.012,0x67512a,.012,4,'cord',false);
+  for(let i=0;i<=run;i++){
+   const t=i/run,y=start+(end-start)*t;
+   const a=tau*j/20+.064*Math.sin(1.81*y+phase)+.087*Math.sin(.87*y+phase)+.29*t;
+   const inside=underToy(a,y);
+   const d=radius(y)+.027+.095*Math.sin(3.12*y+phase)-(inside?.173:0);
+   const p=point(d,y,a);
+   if(previous)b.tube(previous,p,.008,0x62431d,.008,3,'cord',false);
    previous=p;
-   if(i%2||i===steps)continue;
-   const paint=lamps[(i/2+3*k)%lamps.length];
-   const q=point(radius(y)+.135,y-.078,a);
-   b.tube(p,q,.021,gold,.023,6,'bauble',false);
-   b.tube(q,[q[0],q[1]-.079,q[2]],.053,paint,.032,7,'bulb');
-   lights.push([q[0],q[1]-.036,q[2],paint,.779,i*1.73+k*5]);
+   if(inside)continue;
+   const hue=j%5===0?[0xffab22,0xffd255,0xffef96][i%3]:lamps[Math.floor(rand()*lamps.length)];
+   const size=(j%5===0?.735:.545)*(.8+rand()*.4);
+   bulb(b,lights,point(d+.019,y-.023,a),hue,size,phase+i*.29);
+   if(i%11===5)lights.push([...point(d+.033,y,a),hue,1.52+rand()*.94,phase]);
   }
  }
- lights.push([0,9.78,.26,0xff260c,2.97,0],[0,9.78,-.26,0xff260c,2.97,0]);
+ // Scalloped garlands of reflective foil with bright bulbs in their folds.
+ for(let k=0;k<8;k++){
+  const h=2.32+k*1.287,loops=9-Math.floor(k*.8),steps=loops*13;
+  let last;
+  for(let i=0;i<=steps;i++){
+   const a=tau*i/steps+k*.32;
+   const y=h-.473*Math.sin(i*Math.PI/13)**2+.13*Math.sin(3*a);
+   const inside=underToy(a,y);
+   const d=radius(y)+(inside?-.16:.047);
+   const p=point(d,y,a);
+   if(last)b.tube(last,p,.024,i%3===0?cream:k%2?gold:0xcd4430,.035,4,'bauble',false);
+   last=p;
+   if(i%2||i===steps||inside)continue;
+   const paint=lamps[(i/2+3*k)%lamps.length];
+   bulb(b,lights,point(d+.041,y-.051,a),paint,.65,i*1.73+k*5);
+  }
+ }
  return lights;
 }
 
-export function star(b,top){
- const r=.89,y=top-r;
- b.tube([0,y-.895,0],[0,y-.154,0],.062,gold,.039,9,'bauble');
+export function star(b,top,lights){
+ const r=.73,y=top-r;
+ b.tube([0,y-r-.16,0],[0,y-.154,0],.055,gold,.038,9,'bauble');
  const ray=(j,z)=>{
-  const a=j*Math.PI/5,d=j%2?r*.438:r;
+  const a=j*Math.PI/5,d=j%2?r*.446:r;
   return [Math.sin(a)*d,y+Math.cos(a)*d,z];
  };
  for(let i=0;i<10;i++){
   for(const a of [-1,1]){
-   const u=ray(i,a*.052),v=ray(i+1,a*.052),center=[0,y,a*.298];
-   b.face(center,u,v,v,i%2?0xdb0713:0xff4031,'ruby');
-   b.tube(u,v,.014,gold,.014,5,'bauble',false);
+   const u=ray(i,a*.052),v=ray(i+1,a*.052),center=[0,y,a*.273];
+   b.face(center,u,v,v,i%2?0xc00611:0xff2b13,'ruby');
+   b.tube(u,v,.017,gold,.017,5,'bauble',false);
+   for(let j=0;j<4;j++){
+    const t=j/4;
+    lights.push([u[0]*(1-t)+v[0]*t,u[1]*(1-t)+v[1]*t,a*.081,0xffb54a,.34,0]);
+   }
   }
   b.face(ray(i,-.052),ray(i+1,-.052),ray(i+1,.052),ray(i,.052),0xd80915,'ruby');
  }
+ for(const side of [-1,1])lights.push([0,y,side*.318,0xff4418,5.55,0]);
 }
-
-export function stand(b){
- b.tube([0,.006,0],[0,.58,0],.552,0x8e2222,.493,12,'cord');
- b.tube([0,.58,0],[0,.624,0],.514,0xe7eeed,.511,12,'cord');
- for(let i=0;i<12;i++)b.at(0,0,tau*(i+.5)/12,()=>{
-  const top=[0,.472,.51],base=[0,.102,.539];
-  b.face(top,[.094,.283,.526],base,[-.094,.283,.526],gold,'bauble');
- });
+export function smallLights(b,lights,tree,center,rand){
+ const {x,z,top:h,radius:r}=tree;
+ for(let j=0;j<38;j++){
+  const a=.733*j,t=j/38,y=h*(.16+.797*t);
+  const p=point(r*(1.008-.889*t),y,a);
+  const color=lamps[Math.floor(rand()*lamps.length)];
+  b.tube(p,[p[0],y-.036,p[2]],.022,color,.026,5,'bulb',false);
+  lights.push([p[0]+x-center.x,y-.012,p[2]+z-center.z,color,.49+rand()*.21,a]);
+ }
+ lights.push([x-center.x,h*.922,z-center.z,0xff9827,2.08,0]);
 }

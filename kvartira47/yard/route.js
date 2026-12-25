@@ -12,7 +12,9 @@ export const buildings=[
  {x:STREET,z:0,yaw:Math.PI/2,n:13,entries:[],first:1,no:16,arch:true},
  {x:57.12,z:0,yaw:-Math.PI/2,n:13,entries:[-4,4],first:1,no:14}
 ];
-export const yardSpawn=()=>({yard:true,x:0,z:Z-2.08,y:1.55,yaw:-.08,pitch:-.055});
+// Frame the full tree from the entrance, even at the narrowest vertical FOV.
+export const yardSpawn=season=>({yard:true,x:0,z:Z-2.08,y:1.55,
+ ...(season==='winter'?{yaw:.077,pitch:.286}:{yaw:-.08,pitch:-.055})});
 export const yardName=({x,z})=>x>STREET?'Садовая улица':x>X?'Арка · Садовая':Math.abs(x)<1.6&&z>Z-4?'У парадной №3':
  Math.hypot(x/10,z/6)<1?'Детская площадка':Math.abs(x)>20||Math.abs(z)>9?'Двор · Проезд':'Двор';
 export function yardAim(p,u,v,pointed=false){
