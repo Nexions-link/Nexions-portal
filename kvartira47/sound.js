@@ -229,3 +229,23 @@ export function motorSound(s){
   motor.note=s.radio?n:-1;
  }
 }
+
+// Short one-shots only. The companion supplies attenuation and never starts
+// its own AudioContext, so mute and suspension behave like player footsteps.
+export function puppySound(kind,level){
+ if(!ct||!enabled||level<.025)return;
+ const f=Math.random();
+ if(kind==='paw'){
+  noise(835+f*504,.031*level,.088);
+  tone(314+f*77,.006,.05,.012*level,'triangle',126);
+  if(level>.33)noise(3800+f*630,.011*level,.036,false,'bandpass');
+ }else if(kind==='eat'){
+  noise(2510+f*1264,.046*level,.075,false,'bandpass');
+  noise(667+f*172,.038*level,.122);
+ }else if(kind==='drink'){
+  noise(2172+f*513,.029*level,.105,false,'bandpass');
+  tone(306+f*129,.035,.073,.014*level,'sine',710+f*80);
+ }else if(kind==='pat'){
+  noise(1005,.052*level,.457,false,'bandpass');
+ }
+}

@@ -2,6 +2,7 @@ import * as T from '../vendor/three.js';
 import {V,lamps} from './geometry.js';
 import {finishes} from './finishes.js';
 import {roomAt} from './plan.js';
+import {petShadowGLSL} from './pet-home.js?v=1';
 
 const vertexShader=`
 attribute vec3 albedo;
@@ -15,6 +16,7 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*world;
 }`;
 const fragmentShader=`
+${petShadowGLSL}
 varying vec3 P,N,tint;
 varying vec2 st,baked,f;
 uniform vec4 cut,weather;
@@ -101,6 +103,7 @@ void main(){
  base+=metal*(.037+.29*max(0.,refl.y)+.14*smoothstep(.325,.346,refl.y))*(.145+.81*power+day*.47);
  float emission=f.y*(id==5&&f.y>1.?strip:id==2&&f.y<.4?deskLamp:power);
  base+=color*emission;
+ if(P.y<.164&&n.y>.19)base*=1.-vec3(.889,.93,.959)*petShadow(P);
  base=clamp(base,0.,1.4);
  base=mix(base,vec3(.923)+.077*(1.-exp(-(base-.923)*11.)),step(vec3(.923),base));
  gl_FragColor=vec4(base,1.);
@@ -164,9 +167,10 @@ void main(){
  color+=abs(weather.z)*smoothstep(.88,.94,hash(floor(fl)))*(1.-smoothstep(.018,.127,da))*.64;
  gl_FragColor=vec4(color,1.);
 }`;
-export function interior(g,atlas){
+export function interior(g,atlas,pet){
  const scene=new T.Scene(),paint=finishes(),targets=[],opaque=[],groups=[],reflectors=[];
  const uniforms={
+  dogAt:{value:new T.Vector4()},resting:{value:new T.Vector4()},paws:{value:[V(),V(),V(),V()]},
   cut:{value:new T.Vector4(0,0,0,1)},bounce:{value:atlas},on:{value:new Float32Array(9)},
   day:{value:0},time:{value:0},weather:{value:new T.Vector4()},deskLamp:{value:0},strip:{value:1},
   monitor:{value:0},tv:{value:0},sources:{value:lamps.map(a=>V(...a))}
@@ -175,6 +179,7 @@ export function interior(g,atlas){
   uniforms,side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 wp;void main(){wp=position+cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,fragmentShader:city
  }));
+ if(pet)scene.add(pet.root);
  sky.frustumCulled=false;sky.renderOrder=100;scene.add(sky);
  for(const d of g.pivots)(d.parent||scene).add(d.group);
  for(const b of g.batches.values()){
@@ -235,6 +240,7 @@ export function interior(g,atlas){
   uniforms.day.value=time.daylight;uniforms.time.value=reduced?0:t;
   uniforms.weather.value.set(look.cloud,look.mist,look.snow||-look.rain,look.cover);
   uniforms.on.value.set(lights);
+  pet?.update(camera,time,lights,look,clip,uniforms);
   uniforms.deskLamp.value=+g.actions.get('torchiere').on;
   uniforms.strip.value=+g.actions.get('strip').on;
   uniforms.monitor.value=+g.actions.get('monitor').on;

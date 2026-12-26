@@ -103,7 +103,7 @@ async function enter42(){
  const timer=setTimeout(()=>{if(active&&!paused&&player===source)toast('Загрузка квартиры №42…',10000)},200);
  let scene;
  try{
-  const {makeApartment42}=await import('./flat42/apartment.js?v=1');
+  const {makeApartment42}=await import('./flat42/apartment.js?v=2');
   if(active&&!paused&&player===source)scene=await makeApartment42();
  }catch(error){
   console.error(error);
@@ -487,6 +487,7 @@ function act(item=focus,sx=0,sy=0){
  if(player.neighbor){
   if(k==='out'){crossTo(landing());return}
   const msg=neighbor.act(k,player);
+  if(k==='pet42'){dirty=true;return}
   if(msg)toast(msg,1800);else effect(k.startsWith('tulle')?'tulle':k==='cool'||k==='freeze'?'fridge':k==='sleep'||k==='wc'||k==='kitchen'||k==='balcony'?'doorway':'lamp');
   dirty=true;return
  }
@@ -694,12 +695,15 @@ function frame(now){
   auto.sound();
   if(!auto.active){release();updateRoom();dirty=true}
  }else for(let i=0,k=Math.ceil(dt/.025);i<k;i++)move(dt/k);
- if(player.neighbor&&neighbor.tick(reduced?1:dt,player))dirty=true;
+ if(player.neighbor){
+  if(unit===42?neighbor.tick(dt,player,reduced,id('quality').value==='low'):neighbor.tick(reduced?1:dt,player))dirty=true;
+ }
  if(advanceDoors(states,reduced?1:dt))dirty=true;
  if(advanceTulle(states,dt,reduced))dirty=true;
  const maxRate=auto?.seated&&!auto.driving?30:id('quality').value==='low'?30:60;
  syncTv();
- const animated=(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
+ const companion=player.neighbor&&unit===42&&now-prevDraw>=neighbor.motionInterval(player,reduced);
+ const animated=companion||(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
  const people=player.yard&&world.yard?.visibleMotion;
  const idleAnimation=!player.neighbor&&!reduced&&(!player.yard||outside.season==='winter'||people);
  const interval=people?(id('quality').value==='low'?66:42):107;

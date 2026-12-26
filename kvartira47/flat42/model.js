@@ -5,7 +5,7 @@ import {details} from './details.js';
 import {hall} from './hall.js';
 import {office} from './office.js';
 import {bedroom} from './bedroom.js';
-import {living} from './living.js';
+import {living} from './living.js?v=2';
 import {kitchen} from './kitchen.js';
 import {bath} from './bath.js';
 

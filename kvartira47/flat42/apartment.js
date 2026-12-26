@@ -1,8 +1,12 @@
 import * as T from '../vendor/three.js';
 import {makeWeatherFeed,weatherLook} from '../weather46.js?v=23b';
-import {model} from './model.js';
+import {model} from './model.js?v=2';
+import {furnish,bed,dish,water} from './pet-home.js?v=1';
+import {makeCorgi} from './corgi.js?v=1';
+import {petLife} from './pet-life.js?v=1';
+import * as audio from '../sound.js?v=32';
 import {spaces,roomAt} from './plan.js';
-import {interior} from './light.js';
+import {interior} from './light.js?v=2';
 import {V} from './geometry.js';
 
 function floorPlan(){
@@ -82,7 +86,7 @@ export function movements(g){
   if(d.blind)return (d.goal>.1?'Поднять ':'Опустить ')+a.name;
   return (d.goal>.5?'Закрыть ':'Открыть ')+a.name;
  }
- function act(id,p){
+ function act(id,p,dog){
   if(id.startsWith('light')){
    const i=+id.slice(5);
    lights[i]=lights[i]?0:1;manual.set(i,lights[i]);return;
@@ -98,14 +102,17 @@ export function movements(g){
   const goal=d.goal>.5?0:1;
   for(let i=1;i<=18;i++)if(doorBlocks(d,p.x,p.z,.172,d.n+(goal-d.n)*i/18))
    return 'Отойдите немного от двери';
+  if(dog&&d.door)for(let i=1;i<=18;i++){
+   if(doorBlocks(d,dog.x,dog.z,.3,d.n+(goal-d.n)*i/18))return 'Щенок рядом с дверью';
+  }
   d.goal=goal;
  }
- function tick(dt,p){
+ function tick(dt,p,dog){
   let changed=false;
   for(const d of pivots){
    if(d.n===d.goal)continue;
    const a=d.n+clamp(d.goal-d.n,-dt*2,dt*2);
-   if(d.door&&doorBlocks(d,p.x,p.z,.17,a)){d.goal=d.n;continue}
+   if(d.door&&(doorBlocks(d,p.x,p.z,.17,a)||dog&&doorBlocks(d,dog.x,dog.z,.3,a))){d.goal=d.n;continue}
    d.n=a;adjust(d);changed=true;
   }
   return changed;
@@ -120,24 +127,69 @@ export function movements(g){
 export async function makeApartment42(){
  const img=new T.TextureLoader().loadAsync(new URL('./bounce.webp',import.meta.url).href).catch(()=>null);
  const g=model(),walk=movements(g),map=floorPlan();
+ furnish(g);
+ const life=petLife(walk.free,audio.puppySound),a=life.state;
+ // Yield while the large apartment batches and lighting texture settle.
+ await new Promise(resolve=>requestAnimationFrame(resolve));
+ const pup=makeCorgi();
+ const ray=new T.Raycaster(),body=new T.Vector3(),body2=new T.Vector3();
+ const entrance={...walk.jump('Прихожая'),yaw:-1.27,pitch:-.612};
+ let previous=entrance,low=false;
+ function free(x,z,r=.173){
+  if(!walk.free(x,z,r))return false;
+  if(Math.abs(x-bed.x)<.453+r&&Math.abs(z-bed.z)<.313+r)return false;
+  if(Math.hypot(x-dish.x,z-dish.z)<.098+r||Math.hypot(x-water.x,z-water.z)<.098+r)return false;
+  // Never trap a player who just jumped here using the floor plan.
+  return Math.hypot(x-a.x,z-a.z)>=Math.min(.262,Math.hypot(previous.x-a.x,previous.z-a.z));
+ }
+ function petHit(camera,sx,sy){
+  if(!life.reachable(camera.position))return false;
+  ray.setFromCamera({x:sx,y:sy},camera);
+  const dir=ray.ray;
+  body.set(a.x,a.y+.142-.061*a.lie,a.z);
+  body2.copy(body).lerp(pup.skull,.56);
+  return dir.distanceSqToPoint(pup.skull)<.0196||dir.distanceSqToPoint(body)<.0289||
+   dir.distanceSqToPoint(body2)<.0196||dir.distanceSqToPoint(pup.muzzle)<.0081;
+ }
  let atlas=await img;
  if(!atlas){
   atlas=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);atlas.needsUpdate=true;
  }
  atlas.flipY=false;atlas.generateMipmaps=false;atlas.minFilter=T.LinearFilter;atlas.magFilter=T.LinearFilter;
- const view=interior(g,atlas);
+ const view=interior(g,atlas,{
+  root:pup.dog,
+  update(camera,time,lights,look,clip,uniforms){
+   pup.update(a);pup.lighting(camera,time,lights,look,clip,low);pup.shadow(a,uniforms);
+  }
+ });
  let ack,storage,weather={},changed=false,poll=0;
  try{storage=localStorage}catch{}
  const feed=makeWeatherFeed({storage,onChange(){changed=true;ack?.()}});
  return {
-  entry:walk.jump('Прихожая'),at:(x,z)=>spaces[roomAt(x,z)][0],jump:walk.jump,free:walk.free,
+  entry:entrance,at:(x,z)=>spaces[roomAt(x,z)][0],jump:walk.jump,free,
   installMap:map.install,weather:feed.state,startWeather(update){ack=update;feed.start()},
   precipitating(p){return roomAt(p.x,p.z)>=1&&roomAt(p.x,p.z)<=5&&weather.snow+weather.rain>.01},
-  pick(camera,sx,sy){const id=view.pick(camera,sx,sy);return id?{id,label:walk.label(id)}:null},
-  act:walk.act,
-  tick(dt,p){
+  pick(camera,sx,sy){
+   if(petHit(camera,sx,sy))return {id:'pet42',label:'Погладить щенка'};
+   const id=view.pick(camera,sx,sy);return id?{id,label:walk.label(id)}:null;
+  },
+  act(id,p){if(id==='pet42')return life.pet(p);return walk.act(id,p,a)},
+  motionInterval(p,reduced){
+   const d=Math.hypot(p.x-a.x,p.z-a.z);
+   if(d>7)return Infinity;
+   const along=(p.x-a.x)*Math.sin(p.yaw)+(p.z-a.z)*Math.cos(p.yaw);
+   if(along<-.39&&d>.58)return Infinity;
+   if(reduced||a.sleep>.93)return 96;
+   if(low||d>3.6)return 55;
+   return a.pace>.18||a.attention>.1||a.chew>.01?32:51;
+  },
+  tick(dt,p,reduced=false,economy=false){
    poll+=dt;if(poll>=2){poll=0;feed.poll()}
-   const dirty=changed;changed=false;return walk.tick(dt,p)||dirty;
+   previous=p;low=economy;
+   const dirty=changed;changed=false;
+   const doors=walk.tick(reduced?1:dt,p,a);
+   life.tick(dt,p,reduced);
+   return doors||dirty;
   },
   render(renderer,camera,t,time,reduced){
    weather=weatherLook(feed.state().sample,time);

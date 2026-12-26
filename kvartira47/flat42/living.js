@@ -1,7 +1,7 @@
-import {Q,PI,black,iron,white,milk,chrome,ash,linen,brass,porcelain} from './geometry.js';
+import {Q,PI,black,iron,white,milk,chrome,ash,linen,brass} from './geometry.js';
 
 export function living(g,{bundle,drape}){
- const {area,B,C,rod,tube,ring,soft,grid,lathe,place,block,hit,actions}=g;
+ const {area,B,C,rod,tube,ring,soft,grid,place,block,hit,actions}=g;
  area(4);
  B(7.111,.016,1.859,2.616,.033,2.421,[0xfdfaf4,'shag'],.014);
  const grey=linen(0x62636b,2,1),navy=[0x363e50,'waffle',0,0,5,2],honey=linen(0xe0a138,2,2);
@@ -70,9 +70,5 @@ export function living(g,{bundle,drape}){
   B(-.172,.456,.073,.177,.018,.121,iron,.006);
  });
  B(6.999,.005,3.374,.49,.01,.411,[0xb6aea1,'paws']);
- for(const k of [-1,1]){
-  const x=6.999+k*.111;
-  lathe(x,.011,3.369,[[.081,0],[.091,.014],[.084,.079],[.073,.079],[.066,.019],[.001,.017]],k>0?porcelain:chrome);
-  C(x,.057,3.369,.071,.011,k>0?0xcf5427:0x8e918d);
- }
+ // The bowls on this mat are detailed after the light atlas is packed.
 }
