@@ -81,18 +81,38 @@ function enterScene(next){player=next;setRadioScene(player)}
 let neighbor=null;
 const landing46=()=>({...floorSpawn(2),x:2.305,z:4.576,pitch:-.182});
 const protectedDoor=n=>n===41||n===46;
-const direct=()=>location.hash==='#41'?41:location.hash==='#46'?46:0;
+const direct=()=>location.hash==='#42'?42:location.hash==='#41'?41:location.hash==='#46'?46:0;
 let unit=46;
-const landing=()=>unit===41?{...floorSpawn(1),x:2.02,z:4.42,yaw:-Math.PI/2,pitch:-.182}:landing46();
-const entryLabel=()=>direct()?'К двери №'+direct():'Войти в квартиру';
+const landing=()=>unit===42?{...floorSpawn(1),x:2.305,z:4.576,pitch:-.182}:unit===41?{...floorSpawn(1),x:2.02,z:4.42,yaw:-Math.PI/2,pitch:-.182}:landing46();
+const entryLabel=()=>direct()===42?'Войти в квартиру №42':direct()?'К двери №'+direct():'Войти в квартиру';
 $('#enter span').textContent=entryLabel();
-const keypad=pad(id('lock'),scene=>{
- if(dialog!=='lock'||!active||!player.stair){scene.dispose();return}
+function enterNeighbor(scene){
  neighbor=scene;world.setNeighbor(scene);scene.installMap(visit);scene.startWeather(updateWeatherNote);
  id('resident').textContent='Квартира '+unit;
- closeDialog();crossTo(scene.entry);
+ crossTo(scene.entry);
  tip('Нажмите на название комнаты, чтобы открыть план квартиры №'+unit+'.',4400)
+}
+const keypad=pad(id('lock'),scene=>{
+ if(dialog!=='lock'||!active||!player.stair){scene.dispose();return}
+ closeDialog();enterNeighbor(scene);
 },()=>unit);
+async function enter42(){
+ if(crossing||paused||!active||!player.stair)return;
+ const source=player;
+ crossing=true;
+ const timer=setTimeout(()=>{if(active&&!paused&&player===source)toast('Загрузка квартиры №42…',10000)},200);
+ let scene;
+ try{
+  const {makeApartment42}=await import('./flat42/apartment.js?v=1');
+  if(active&&!paused&&player===source)scene=await makeApartment42();
+ }catch(error){
+  console.error(error);
+  if(active&&player===source)toast('Не удалось загрузить квартиру №42. Попробуйте ещё раз.');
+ }finally{clearTimeout(timer);crossing=false}
+ if(!scene)return;
+ if(paused||!active||player!==source){scene.dispose();return}
+ unit=42;enterNeighbor(scene);
+}
 function forgetNeighbor(){
  if(!neighbor)return;
  neighbor.dispose();neighbor=null;world.setNeighbor(null);
@@ -183,7 +203,7 @@ button.onclick=async()=>{
  world.prepareStair().catch(()=>{}); // Retry at the door if preloading failed.
  last=performance.now();prevDraw=0;requestAnimationFrame(frame);
  tip(touch?'Дверь впереди ведёт во двор. Идите джойстиком, осматривайтесь пальцем. Нажмите на название места, чтобы открыть план.':'Дверь впереди ведёт во двор · WASD — идти · Мышь — обзор · E — действие · M — план',6300);
- if(direct()){id('tip').classList.remove('show');openDialog('lock')}
+ if(direct()){id('tip').classList.remove('show');if(unit===42)enter42();else openDialog('lock')}
  setTimeout(()=>{if(active)id('front').hidden=true},570);
 };
 const car=()=>player.yard?world?.yard?.auto:null;
@@ -338,7 +358,10 @@ function aim(sx=0,sy=0,loose=false){
  const f=Math.tan(world.camera.fov*Math.PI/360)/world.camera.zoom,a=player.yaw,p=player.pitch;
  if(car()?.near(player))return {id:'drive'};
  if(player.yard)return yardAim(player,sx*f*world.camera.aspect,sy*f,loose);
- if(player.stair)return stairAim(player,sx*f*world.camera.aspect,sy*f);
+ if(player.stair){
+  const hit=stairAim(player,sx*f*world.camera.aspect,sy*f);
+  return hit?.id==='knock'&&hit.number===42?{...hit,label:'Войти в квартиру №42'}:hit;
+ }
  const picked=world.pickPortable(sx,sy);
  if(picked)return {id:'portable',prop:picked};
  let best=null,score=100;
@@ -467,6 +490,7 @@ function act(item=focus,sx=0,sy=0){
   if(msg)toast(msg,1800);else effect(k.startsWith('tulle')?'tulle':k==='cool'||k==='freeze'?'fridge':k==='sleep'||k==='wc'||k==='kitchen'||k==='balcony'?'doorway':'lamp');
   dirty=true;return
  }
+ if(k==='knock'&&item.number===42){enter42();return}
  if(k==='knock'&&protectedDoor(item.number)){unit=item.number;openDialog('lock');return}
  if(k==='portable'){
   if(world.takeProp(item.prop)){
