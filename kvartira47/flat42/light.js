@@ -235,7 +235,7 @@ export function interior(g,atlas,pet){
   [0,1,2,3,4,5,6,7,8],[0,1,2,4,8],[0,1,2,3,4,6,8],[0,2,3,4,5],
   [0,1,2,3,4,5,6,7,8],[0,2,3,4,5,6,7,8],[0,2,4,5,6,7,8],[0,4,5,6,7,8],[0,1,2,4,5,6,7,8]
  ];
- function draw(renderer,camera,t,time,lights,look,reduced){
+ function draw(renderer,camera,t,time,lights,look,reduced,resident){
   const zone=roomAt(camera.position.x,camera.position.z);
   uniforms.day.value=time.daylight;uniforms.time.value=reduced?0:t;
   uniforms.weather.value.set(look.cloud,look.mist,look.snow||-look.rain,look.cover);
@@ -251,19 +251,21 @@ export function interior(g,atlas,pet){
   camera.updateMatrixWorld();scene.updateMatrixWorld();
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const r of reflectors)r.mirror.visible=false;
-  for(const {n,mirror,target,area} of reflectors){
-   if(area===6&&zone!==6&&zone!==8||area===8&&![0,4,5,8].includes(zone))continue;
-   const side=camera.position.clone().sub(mirror.position).dot(n);
-   if(side<.01||side>3.84||!frustum.intersectsObject(mirror))continue;
-   cam.copy(camera);cam.position.addScaledVector(n,-2*side);
-   cam.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(n);
-   cam.lookAt(camera.getWorldDirection(V()).reflect(n).add(cam.position));
-   clip.set(n.x,n.y,n.z,-mirror.position.dot(n)-.002);
-   const prev=renderer.getRenderTarget();
-   renderer.setRenderTarget(target);renderer.render(scene,cam);renderer.setRenderTarget(prev);
+  try{
+   for(const {n,mirror,target,area} of reflectors){
+    if(area===6&&zone!==6&&zone!==8||area===8&&![0,4,5,8].includes(zone))continue;
+    const side=camera.position.clone().sub(mirror.position).dot(n);
+    if(side<.01||side>3.84||!frustum.intersectsObject(mirror))continue;
+    cam.copy(camera);cam.position.addScaledVector(n,-2*side);
+    cam.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(n);
+    cam.lookAt(camera.getWorldDirection(V()).reflect(n).add(cam.position));
+    clip.set(n.x,n.y,n.z,-mirror.position.dot(n)-.002);
+    resident.render(renderer,scene,cam,mirror,target,n,side,lights[zone]);
+   }
+  }finally{
+   clip.set(0,0,0,1);
+   for(const r of reflectors)r.mirror.visible=true;
   }
-  clip.set(0,0,0,1);
-  for(const r of reflectors)r.mirror.visible=true;
   renderer.render(scene,camera);
  }
  function pick(camera,x,y){

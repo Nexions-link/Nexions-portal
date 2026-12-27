@@ -2,7 +2,7 @@ import {workshop} from './geometry.js';
 import {buildShell} from './plan.js';
 import {glazing} from './windows.js';
 import {details} from './details.js';
-import {hall} from './hall.js';
+import {hall} from './hall.js?v=3';
 import {office} from './office.js';
 import {bedroom} from './bedroom.js';
 import {living} from './living.js?v=2';

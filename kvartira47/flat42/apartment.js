@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.js';
 import {makeWeatherFeed,weatherLook} from '../weather46.js?v=23b';
-import {model} from './model.js?v=2';
+import {model} from './model.js?v=3';
 import {furnish,bed,dish,water} from './pet-home.js?v=1';
 import {makeCorgi} from './corgi.js?v=1';
 import {petLife} from './pet-life.js?v=1';
 import * as audio from '../sound.js?v=32';
 import {spaces,roomAt} from './plan.js';
-import {interior} from './light.js?v=2';
+import {interior} from './light.js?v=3';
 import {V} from './geometry.js';
 
 function floorPlan(){
@@ -191,9 +191,9 @@ export async function makeApartment42(){
    life.tick(dt,p,reduced);
    return doors||dirty;
   },
-  render(renderer,camera,t,time,reduced){
+  render(renderer,camera,t,time,reduced,resident){
    weather=weatherLook(feed.state().sample,time);
-   view.draw(renderer,camera,t,time,walk.power(time),weather,reduced);
+   view.draw(renderer,camera,t,time,walk.power(time),weather,reduced,resident);
   },
   dispose(){ack=null;feed.dispose();map.restore();view.dispose()}
  };

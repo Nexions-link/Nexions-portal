@@ -1,8 +1,8 @@
 import {weatherLook} from './weather46.js?v=23b';
 import {makePinch} from './pinch.js?v=21';
-import {makeWorld} from './world.js?v=35';
+import {makeWorld} from './world.js?v=38';
 import {views} from './yard/routine.js?v=34';
-import {pad} from './door.js?v=46-hall29';
+import {pad} from './door.js?v=38';
 import {advanceTulle,tulleIds} from './tulle.js?v=7';
 import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=34';
 import {audioOn,begin,step,effect,quiet,connectTelevisionSound,setRadioScene} from './sound.js?v=32';
@@ -84,6 +84,10 @@ const protectedDoor=n=>n===41||n===46;
 const direct=()=>location.hash==='#42'?42:location.hash==='#41'?41:location.hash==='#46'?46:0;
 let unit=46;
 const landing=()=>unit===42?{...floorSpawn(1),x:2.305,z:4.576,pitch:-.182}:unit===41?{...floorSpawn(1),x:2.02,z:4.42,yaw:-Math.PI/2,pitch:-.182}:landing46();
+const mirrorSpot=bath=>bath?
+ {x:.717,z:3.825,y:EYE,yaw:Math.PI/2,pitch:-.112}:
+ {x:2.675,z:4.996,y:EYE,yaw:Math.PI,pitch:-.151};
+const mirrorZoom=bath=>world.camera.aspect<.86?(bath?1.54:1.55):(bath?1.32:1.22);
 const entryLabel=()=>direct()===42?'Войти в квартиру №42':direct()?'К двери №'+direct():'Войти в квартиру';
 $('#enter span').textContent=entryLabel();
 function enterNeighbor(scene){
@@ -103,7 +107,7 @@ async function enter42(){
  const timer=setTimeout(()=>{if(active&&!paused&&player===source)toast('Загрузка квартиры №42…',10000)},200);
  let scene;
  try{
-  const {makeApartment42}=await import('./flat42/apartment.js?v=2');
+  const {makeApartment42}=await import('./flat42/apartment.js?v=3');
   if(active&&!paused&&player===source)scene=await makeApartment42();
  }catch(error){
   console.error(error);
@@ -173,39 +177,53 @@ function preload(){
  return loading;
 }
 window.addEventListener('load',()=>setTimeout(preload,180),{once:true});
-button.onclick=async()=>{
+button.onclick=()=>start(false);
+id('atMirror').onclick=()=>start(true);
+async function start(mirrorStart){
  if(started)return;
  id('error').textContent='';
- started=true;button.disabled=true;$('#enter span').textContent='Загрузка · '+progress+'%';
+ started=true;id('atMirror').disabled=button.disabled=true;$('#enter span').textContent='Загрузка · '+progress+'%';
  audioOn(sound,true);
  if(!world)await preload();
  if(world){
-  try{await world.prepareStair()}
+  try{
+   if(mirrorStart)await world.prepareResident();
+   else await world.prepareStair();
+  }
   catch{
-   id('error').textContent='Не удалось загрузить парадную. Проверьте соединение и попробуйте ещё раз.';
-   started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
+   id('error').textContent=mirrorStart?'Не удалось загрузить персонажа. Попробуйте ещё раз.':'Не удалось загрузить парадную. Проверьте соединение и попробуйте ещё раз.';
+   started=false;id('atMirror').disabled=button.disabled=false;$('#enter span').textContent=entryLabel();return;
   }
  }
  if(!world){
   id('error').textContent=view.getContext('webgl2')||view.getContext('webgl')?'Не удалось загрузить квартиру. Проверьте соединение и попробуйте ещё раз.':'Для игры нужен браузер с включённым WebGL.';
-  started=false;button.disabled=false;$('#enter span').textContent='Войти в квартиру';return;
+  started=false;id('atMirror').disabled=button.disabled=false;$('#enter span').textContent=entryLabel();return;
  }
  player=floorSpawn(0);
- if(direct()){unit=direct();player=landing()}
-  setRadioScene(player);
+ if(mirrorStart)player=mirrorSpot(false);else if(direct()){unit=direct();player=landing()}
+ setRadioScene(player);
  world.resetProps();id('carry').hidden=true;walk=0;foot=0;clock=0;interactAt=0;current='';states={};id('reticle').classList.remove('active');
  closeDialog();active=true;paused=false;dirty=true;
- syncTime();setZoom(1);world.resize(id('quality').value);world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
+ syncTime();world.resize(id('quality').value);setZoom(mirrorStart?mirrorZoom(false):1);
+ if(mirrorStart)states.hall=states.bath=true;
+ world.draw(player,clock,states,false,actual,wallSecond);updateRoom();
  id('hud').hidden=false;id('front').classList.add('leaving');id('pauseBtn').hidden=false;
  id('resident').textContent='Квартира 47';
  id('toast').classList.remove('show');
  view.focus({preventScroll:true});begin();
- world.prepareStair().catch(()=>{}); // Retry at the door if preloading failed.
+ if(mirrorStart)world.prepareStair().catch(()=>{}); // Can retry at the door.
+ else warmUpMirrors();
  last=performance.now();prevDraw=0;requestAnimationFrame(frame);
- tip(touch?'Дверь впереди ведёт во двор. Идите джойстиком, осматривайтесь пальцем. Нажмите на название места, чтобы открыть план.':'Дверь впереди ведёт во двор · WASD — идти · Мышь — обзор · E — действие · M — план',6300);
- if(direct()){id('tip').classList.remove('show');if(unit===42)enter42();else openDialog('lock')}
+ if(mirrorStart){
+  tip(touch?'Разведите пальцы для приближения. Оба зеркала есть на плане квартиры.':'Приближение колесом мыши · M открывает план с двумя зеркалами',3900);
+ }else if(direct()){id('tip').classList.remove('show');if(unit===42)enter42();else openDialog('lock')}
+ else tip(touch?'Дверь впереди ведёт во двор. Идите джойстиком, осматривайтесь пальцем. Нажмите на название места, чтобы открыть план.':'Дверь впереди ведёт во двор · WASD — идти · Мышь — обзор · E — действие · M — план',6300);
  setTimeout(()=>{if(active)id('front').hidden=true},570);
-};
+}
+// A slow texture download must not delay a visit to the stairs or yard.
+function warmUpMirrors(){
+ world.prepareResident().then(()=>{dirty=true}).catch(()=>{}); // Retry on apartment entry.
+}
 const car=()=>player.yard?world?.yard?.auto:null;
 function release(){
  car()?.release();
@@ -216,7 +234,7 @@ function menu(){
  tv.power(false,tvMix());forgetNeighbor();world.releaseYard();
  closeDialog();active=started=false;quiet();release();setZoom(1);current='';focus=null;action.hidden=true;
  for(let h of Object.values(toasts))clearTimeout(h);toasts={};
- button.disabled=false;$('#enter span').textContent=entryLabel();
+ id('atMirror').disabled=button.disabled=false;$('#enter span').textContent=entryLabel();
  id('front').hidden=false;id('front').classList.remove('leaving');id('hud').hidden=id('pauseBtn').hidden=true;id('guide').focus({preventScroll:true});
 }
 const memories=[
@@ -279,6 +297,7 @@ function openDialog(kind,back=false){
  id('sheet').hidden=false;id('ok').focus({preventScroll:true});
  if(kind==='overview'){
   for(const g of document.querySelectorAll('[data-room]'))g.classList.toggle('current',g.dataset.room===current);
+  id('mirrorLinks').hidden=!!player.neighbor;
   id('where').textContent='Вы здесь · '+current;
   id('here').setAttribute('transform','translate('+player.x+' '+player.z+') rotate('+(-player.yaw*180/Math.PI)+')');
  }
@@ -303,6 +322,16 @@ const places={
  'Санузел':[1.228,4.247,1.851,-.354],
  'Прихожая':[4.29,5.705,-.018,-.116]
 };
+function toMirror(bath){
+ if(!active||player.stair||player.neighbor||player.yard)return;
+ if(world.held){backToMenu=false;closeDialog();toast('Сначала поставьте предмет.');return}
+ warmUpMirrors();
+ enterScene(mirrorSpot(bath));setZoom(mirrorZoom(bath));
+ focus=null;action.hidden=true;id('reticle').classList.remove('active');
+ updateRoom();backToMenu=false;closeDialog();id('tip').classList.remove('show');id('toast').classList.remove('show');
+}
+id('toHallMirror').onclick=()=>toMirror(false);
+id('toBathMirror').onclick=()=>toMirror(true);
 function visit(room){
  if(player.stair||player.yard)return;
  if(world?.held){closeDialog();toast('Поставьте предмет, прежде чем переходить через план.',2850);return}
@@ -420,7 +449,7 @@ async function crossTo(destination){
  }
  if(!!player.neighbor!==!!destination.neighbor||!!player.stair!==!!destination.stair)setZoom(1);
  if(player.neighbor&&!destination.neighbor)forgetNeighbor();
- if(!destination.stair&&!destination.yard)world.releaseYard();
+ if(!destination.stair&&!destination.yard){world.releaseYard();warmUpMirrors()}
  enterScene(destination);
  focus=null;action.hidden=true;id('reticle').classList.remove('active');
  id('tip').classList.remove('show');id('toast').classList.remove('show');
@@ -443,7 +472,7 @@ id('yardTime').onchange=()=>{
  dirty=true;
 };
 view.addEventListener('wheel',e=>{
- if(!active||paused||!player.yard)return;
+ if(!active||paused||player.stair)return;
  e.preventDefault();setZoom(clamp(world.camera.zoom*Math.exp(-.0018*e.deltaY*(e.deltaMode?18:1)),1,3));
 },{passive:false});
 id('leaveFlat').onclick=()=>{backToMenu=false;closeDialog();crossTo(player.neighbor?landing():stairSpawn())};
@@ -703,7 +732,8 @@ function frame(now){
  const maxRate=auto?.seated&&!auto.driving?30:id('quality').value==='low'?30:60;
  syncTv();
  const companion=player.neighbor&&unit===42&&now-prevDraw>=neighbor.motionInterval(player,reduced);
- const animated=companion||(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
+ const reflection=world.inMirror&&!reduced&&now-prevDraw>=(id('quality').value==='low'?82:48);
+ const animated=reflection||companion||(states.tv&&tvHere()&&now-prevDraw>=1000/26)||states.kettle||(!reduced&&player.neighbor&&neighbor.precipitating(player)&&now-prevDraw>=1000/22);
  const people=player.yard&&world.yard?.visibleMotion;
  const idleAnimation=!player.neighbor&&!reduced&&(!player.yard||outside.season==='winter'||people);
  const interval=people?(id('quality').value==='low'?66:42):107;

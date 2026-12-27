@@ -100,7 +100,9 @@ export function hall(g,{bundle}){
  });
  area(8);
  // Smoked glass cupboard opposite the front door.
- place(5.357,0,2.859,-Q,()=>{
+ // Recessed cupboard. The face must clear the corridor wall (x=4.98)
+ // and its 16 mm skirting, including at grazing viewing angles.
+ place(5.274,0,2.859,-Q,()=>{
   B(0,1.172,0,1.239,2.344,.58,dark,.006);block(0,0,1.238,.592);
   B(0,1.175,.303,1.216,2.278,.024,0x332a28);
   for(const x of [-.595,0,.595])B(x,1.179,.327,.018,2.306,.025,chrome,.003);

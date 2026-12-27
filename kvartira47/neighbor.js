@@ -637,7 +637,7 @@ export async function makeNeighbor(payload){
   });
   const redraw=changed||weatherChanged;weatherChanged=false;return redraw
  }
- function render(renderer,camera,t,actual,reduced){
+ function render(renderer,camera,t,actual,reduced,resident){
   const lookWeather=weatherLook(feed.state().sample,actual);
   meteo.value.set(lookWeather.cloud,lookWeather.mist,lookWeather.rain,lookWeather.snow);
   climate.value.set(actual.daylight,actual.twilight,lookWeather.cover,lookWeather.wind);
@@ -664,14 +664,14 @@ export async function makeNeighbor(payload){
    if(config.planes ? distance>5.9 : camera.position.z<=3.45||camera.position.x>=1.41)continue;
    cutPlane.value.set(nx,0,nz,d);
    renderer.getDrawingBufferSize(screenSize);
-   const ratio=Math.min(1,(config.planes&&area===1?384:768)/Math.max(screenSize.x,screenSize.y));
-   mirrorTarget.setSize(Math.ceil(screenSize.x*ratio),Math.ceil(screenSize.y*ratio));
+
    refCam.copy(camera);refCam.position.addScaledVector(mirrorNormal,-2*distance);
    refCam.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(mirrorNormal);
    camera.getWorldDirection(look).reflect(mirrorNormal);refCam.lookAt(look.add(refCam.position));
-   clipPass.value=1;mirror.visible=false;renderer.setRenderTarget(mirrorTarget);
-   try{renderer.render(scene,refCam)}
-   finally{renderer.setRenderTarget(null);mirror.visible=true;clipPass.value=0}
+   clipPass.value=1;mirror.visible=false;
+   try{
+    resident.render(renderer,scene,refCam,mirror,mirrorTarget,mirrorNormal,distance,power[area].value,mirror.material.uniforms.mode.value===14);
+   }finally{mirror.visible=true;clipPass.value=0}
   }
   renderer.render(scene,camera)
  }

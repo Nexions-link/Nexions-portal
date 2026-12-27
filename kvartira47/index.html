@@ -9,7 +9,7 @@
   <meta name="description" content="Санкт-Петербург, 1998 год. Загляните в бабушкину квартиру и прогуляйтесь по двору пятиэтажки в 3D-игре от первого лица.">
   <link rel="icon" type="image/svg+xml" href="./key.svg">
   <link rel="preload" href="./assets/home.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=34">
+  <link rel="stylesheet" href="./style.css?v=38">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -105,6 +105,7 @@
    <h1>Квартира <span><svg><use href="#flourish"/></svg>47<svg><use href="#flourish"/></svg></span></h1>
    <div class="fields">
     <button id="enter" class="gold" type="button"><svg><use href="#key"/></svg><span>Войти в квартиру</span></button>
+    <button id="atMirror" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="m9 10 4-4m-3 9 5-5"/></svg><span>К зеркалу в № 47</span></button>
     <p id="error" role="alert"></p>
    </div>
   </div>
@@ -125,7 +126,7 @@
      <p><kbd>W A S D</kbd> для ходьбы. Стрелки вверх и вниз для шага, влево и вправо для поворота.</p>
      <p>Зажмите кнопку мыши и потяните для обзора. Щелчок по свободному месту закрепляет курсор в игре.</p>
      <p>Подойдите к предмету и нажмите <kbd>E</kbd> или щёлкните по нему. Чашку или банку можно взять и поставить на свободную поверхность.</p>
-     <p>Входная дверь на нулевом этаже ведёт во двор. Колесо мыши приближает вид с улицы. <kbd>M</kbd> открывает план, <kbd>Esc</kbd> — паузу.</p>
+     <p>Входная дверь на нулевом этаже ведёт во двор. Колесо мыши приближает изображение во дворе и в квартире. <kbd>M</kbd> открывает план, <kbd>Esc</kbd> — паузу.</p>
      <p>У водительской двери красных «Жигулей» нажмите <kbd>E</kbd>. В машине <kbd>I</kbd> включает зажигание, пробел снимает ручник, <kbd>W A S D</kbd> управляют машиной. <kbd>R</kbd> меняет направление после остановки. <kbd>M</kbd> открывает приборы.</p>
     </div>
     <div class="touch">
@@ -147,6 +148,10 @@
      <g id="here"><path d="M-.2-.28L0-.6l.2.32z" fill="#eac279" stroke="none"/><circle fill="#eaac53" stroke="#fff5da" r=".112"/></g>
     </svg>
     <p id="where"></p><p class="mapHelp">Нажмите на комнату, чтобы перейти в неё.</p>
+    <div id="mirrorLinks" hidden>
+     <button id="toHallMirror">Зеркало в прихожей</button>
+     <button id="toBathMirror">Зеркало в ванной</button>
+    </div>
     <button id="leaveFlat" class="option">Выйти в парадную <span aria-hidden="true">→</span></button>
    </div>
    <div id="lock" hidden>
@@ -213,6 +218,6 @@
 </main>
 <div id="crossfade" aria-hidden="true"></div>
 <input type="file" id="cassetteInput" accept="video/*,.mp4,.mov" hidden>
-<script type="module" src="./game.js?v=37"></script>
+<script type="module" src="./game.js?v=38"></script>
 </body>
 </html>

@@ -1,8 +1,9 @@
+import {makeResident} from './reflection.js';
 import {windowGlintShader} from './window-glints.js?v=16';
 import {makeStairwell} from './stairwell.js?v=30';
 import * as T from './vendor/three.js';
 import {reach,supportOffsets,stableFootprint,fitsApartment,clashes} from './placement.js?v=6';
-import {circuits,circuitOn,localTime} from './time.js?v=34';
+import {circuits,circuitOn,localTime,roomIndex} from './time.js?v=34';
 import {windows,tulleKey,TULLE_INNER,TULLE_OUTER,TULLE_OPEN_EDGE} from './tulle.js?v=7';
 import {doors,angleOf,pinX,pinZ,fridgeZ,inSwing} from './fridge.js';
 
@@ -233,6 +234,7 @@ export async function makeWorld(canvas,progress){
    }
    textures.set(name,t);progress(++loaded/(names.length+1));
  }));
+ const resident=makeResident(loader);
  const [buffer]=await Promise.all([binary(),files]);
  let offset=0;
  function take(Type,n){
@@ -479,11 +481,7 @@ export async function makeWorld(canvas,progress){
   camera.aspect=w/h;
   camera.fov=T.MathUtils.clamp(2*Math.atan(Math.tan(.853)/camera.aspect)*180/Math.PI,61,92);
   camera.updateProjectionMatrix();
-  // Keep the reflection affordable without lowering its update rate during motion.
-  const budget=quality==='low'?39000:quality==='high'?272000:touch?130000:147000;
-  const rw=Math.round(T.MathUtils.clamp(Math.sqrt(budget*w/h),120,840));
-  const rh=Math.round(T.MathUtils.clamp(Math.sqrt(budget*h/w),120,840));
-  for(const m of mirrors){m.target.setSize(rw,rh);m.prev=-Infinity}
+  for(const m of mirrors)m.prev=-Infinity;
  }
  function reflection(t,states,roomMask,clockSecond,tulleMotion){
   camera.updateMatrixWorld();
@@ -496,7 +494,7 @@ export async function makeWorld(canvas,progress){
    if(side<.01)continue;
    // Screen-space sampling needs the SAME camera pose as this visible frame.
    // Only reuse a recent reflection when the camera and nearby state did not change.
-   if(t>=m.prev&&t-m.prev<.11&&m.eye.equals(camera.position)&&m.rotation.equals(camera.quaternion)
+   if(!resident.near(obj,normal,side)&&t>=m.prev&&t-m.prev<.11&&m.eye.equals(camera.position)&&m.rotation.equals(camera.quaternion)
       &&m.state===state&&m.tulleMotion===tulleMotion&&m.propRevision===propRevision&&m.clockSecond===clockSecond&&m.fridge===hinges.fridge.rotation.y&&m.freezer===hinges.freezer.rotation.y)continue;
    m.prev=t;m.eye.copy(camera.position);m.rotation.copy(camera.quaternion);m.state=state;m.tulleMotion=tulleMotion;m.propRevision=propRevision;m.clockSecond=clockSecond;
    m.fridge=hinges.fridge.rotation.y;m.freezer=hinges.freezer.rotation.y;
@@ -506,9 +504,14 @@ export async function makeWorld(canvas,progress){
    refCam.lookAt(d.add(refCam.position));
    clipPlane.value.set(normal.x,normal.y,normal.z,-pos.dot(normal)-.002);
    for(let other of mirrors)other.obj.visible=false;
-   renderer.setRenderTarget(target);renderer.render(scene,refCam);
-   renderer.setRenderTarget(null);clipPlane.value.set(0,0,0,1);
-   for(let other of mirrors)other.obj.visible=true;
+   try{
+    const ri=roomIndex(camera.position.x,camera.position.z);
+    const power=ri===4?bedroomPower.value:roomPower.value.getComponent(ri);
+    resident.render(renderer,scene,refCam,obj,target,normal,side,power);
+   }finally{
+    clipPlane.value.set(0,0,0,1);
+    for(const other of mirrors)other.obj.visible=true;
+   }
   }
  }
  let neighbor,yard,buildingYard;
@@ -531,10 +534,11 @@ export async function makeWorld(canvas,progress){
   lastDraw=t;
   camera.position.set(player.x,player.y,player.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+  resident.begin(camera,t,actual,reduced.matches,quality,player.yard||player.stair?null:player.neighbor?neighbor:scene);
   const far=player.yard?122:38;
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   if(player.yard){yard.render(renderer,camera,actual,quality,t,reduced.matches);return}
-  if(player.neighbor){neighbor.render(renderer,camera,t,actual,reduced.matches);return}
+  if(player.neighbor){neighbor.render(renderer,camera,t,actual,reduced.matches,resident);return}
   if(player.stair){
    setYardSeason(actual.season);
    stairwell.update(actual,yardUniform.value,player.ground,t);
@@ -584,7 +588,8 @@ export async function makeWorld(canvas,progress){
   camera.zoom=value;camera.updateProjectionMatrix();
   for(const m of mirrors)m.prev=-Infinity;
  }
- return {draw,resize,setZoom,prepareStair,prepareYard,releaseYard,get yard(){return yard},setNeighbor(value){neighbor=value},setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
+ return {draw,resize,setZoom,prepareResident:resident.prepare,get inMirror(){return resident.visible},
+  prepareStair,prepareYard,releaseYard,get yard(){return yard},setNeighbor(value){neighbor=value},setTvSignal(texture,ready){tvMap.value=texture||dummy;tvReady.value=+ready},blocks:data.blocks,targets:data.targets,camera,pickFridge,pickPortable,takeProp,tryPlace,resetProps,
   propBlocks:(x,z,r)=>moveItems.some(item=>item!==held&&item.p.y<.08&&Math.hypot(x-item.p.x,z-item.p.z)<item.r+r),
   get held(){return held},ratio:()=>ratio};
 }
