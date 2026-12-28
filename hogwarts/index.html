@@ -31,7 +31,7 @@ h1 span{display:block;font-size:.47em;letter-spacing:.005em;font-weight:400;line
 .enter:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 3px 0 #b19b74,0 6px 0 #2b1b14,0 14px 40px #000b,inset 0 0 15px #69401a55}.enter:active{transform:translateY(0)}.enter:focus-visible{outline:2px solid #fff1cb;outline-offset:5px}
 .details{margin:15px 0 0;font-size:12px;color:#c0b7a8;letter-spacing:.025em}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #d7b67b24;padding-top:15px;color:#aaadad;font-size:11px;line-height:1.4}
-.foot p{margin:0}.foot a{color:#dac9ae;text-decoration:none}.foot a:hover{text-decoration:underline}
+.foot p{margin:0}.foot-note{white-space:nowrap}.foot a{color:#dac9ae;text-decoration:none}.foot a:hover{text-decoration:underline}
 @media(min-width:900px) and (min-height:730px){.main{padding-top:clamp(190px,33vh,350px)}}
 @media(max-width:650px){.page{padding:max(20px,env(safe-area-inset-top)) 22px max(20px,env(safe-area-inset-bottom));}.art{background-position:50% 0%;background-size:auto 78%;background-repeat:no-repeat}.shade{background:linear-gradient(180deg,#080d13a6 0%,#080d1310 16%,#080d1333 28%,#080d1380 44%,#080d13 71%)}.top{gap:8px}.brand{font-size:9px;line-height:1.5;letter-spacing:.13em;gap:8px}.crest{width:28px;height:34px}.version{font-size:10px;letter-spacing:.065em}.main{padding-top:clamp(112px,21vh,205px);padding-bottom:32px}.kicker{font-size:10px;letter-spacing:.19em;gap:10px;margin-bottom:12px}h1{font-size:clamp(53px,14.6vw,77px);margin-bottom:17px}h1 span{font-size:.49em}.intro{max-width:330px;margin-bottom:20px}.enter{min-width:0;width:min(320px,100%);padding:13px 17px 15px;min-height:64px}.details{font-size:11px}.foot{font-size:10px;align-items:flex-start}.foot p:first-child{max-width:210px}}
 @media(max-height:550px) and (orientation:landscape){.page{padding:12px 24px}.main{padding-top:35px;padding-bottom:14px}h1{font-size:55px;margin-bottom:8px}.kicker{margin-bottom:4px}.intro{font-size:14px;margin-bottom:10px}.enter{min-height:49px;padding:6px 22px 8px;font-size:24px;border-width:4px}.details{margin-top:9px}.foot{padding-top:7px}.crest{height:28px;width:24px}}
@@ -54,7 +54,7 @@ h1 span{display:block;font-size:.47em;letter-spacing:.005em;font-weight:400;line
 <a class="enter" id="enter" href="great-hall.html">Войти в Хогвартс</a>
 <p class="details">Большой зал доступен для прогулки · ПК и мобильные устройства</p>
 </main>
-<footer class="foot"><p>Неофициальный фан-проект. На фоне — кадр из текущей версии.</p><a href="/">Nexions.ru</a></footer>
+<footer class="foot"><p>Неофициальный фан-проект.<br><span class="foot-note">На фоне — кадр из текущей версии.</span></p><a href="/">Nexions.ru</a></footer>
 </div>
 <script>document.getElementById("enter").href="great-hall.html"+location.search+location.hash;</script>
 </body></html>
