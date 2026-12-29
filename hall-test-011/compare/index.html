@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#131313">
+<title>Большой зал · Сравнение 0.1.0 и 0.1.1</title>
+<style>
+:root{color-scheme:dark;--gold:#e2c593;--dim:#b5aea1;--line:#403932;--bg:#131313;--x:42%}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f6efe1;font:15px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1560px;margin:auto;padding:24px max(20px,env(safe-area-inset-left)) 20px max(20px,env(safe-area-inset-right))}
+header,nav,footer,.cluster,.row,.group{display:flex;align-items:center;gap:10px}header,nav,footer,.row{justify-content:space-between}
+header{padding-bottom:18px;border-bottom:1px solid var(--line)}small{color:var(--gold);font-size:10px;letter-spacing:.22em;text-transform:uppercase}
+h1{font:normal clamp(28px,3.3vw,43px)/1.1 Georgia,serif;margin:4px 0 0}
+a{color:var(--gold);text-decoration-color:#745b38;text-underline-offset:4px}
+button,select,.walk{border:1px solid var(--line);color:inherit;background:#1c1b19;border-radius:6px;min-height:44px;font:inherit;font-size:14px;padding:9px 15px;cursor:pointer;text-decoration:none}
+.walk{color:#251e16;background:var(--gold);display:inline-flex;align-items:center;gap:12px;font-weight:600}
+button:hover,select:hover{border-color:var(--gold)}
+.group{gap:0;border:1px solid var(--line);border-radius:7px;background:#1c1b19}
+.group button{border:0;background:transparent;color:var(--dim);min-height:42px}
+.group button[aria-pressed=true]{color:var(--gold);background:#423727}
+nav{padding:16px 0}select{min-width:215px;padding-right:14px}.step{width:44px;font:24px/1 Georgia;padding:0}
+#stage{position:relative;overflow:hidden;aspect-ratio:var(--ratio,16/9);width:min(100%,calc(72svh * var(--ratio,16/9)));margin:auto;background:#1d1915;isolation:isolate}
+#stage img{position:absolute;width:100%;height:100%;inset:0;pointer-events:none;user-select:none}
+#old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+#cut{position:absolute;height:100%;width:2px;left:var(--x);transform:translateX(-50%);background:#fff1d6;box-shadow:0 0 7px #080604bf;pointer-events:none}
+#cut:before{content:'‹  ›';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;border:1px solid #ffedc6;width:42px;height:42px;border-radius:50%;background:#1c1813dd;color:#ffe7ba;font:25px Georgia;white-space:pre}
+#slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#stage:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+.tag{position:absolute;bottom:12px;padding:6px 10px;border-radius:4px;background:#0f0d0bc9;font-variant-numeric:tabular-nums;font-size:12px;color:#fff3df;pointer-events:none}
+#left{left:12px}#right{right:12px}
+output{position:absolute;inset:0;display:grid;place-content:center;background:#171512;color:var(--dim);font-size:14px}
+[hidden]{display:none!important}
+.row,footer{flex-wrap:wrap;color:var(--dim);font-size:13px}.row{margin:14px 0}.row button{font-size:13px;padding:7px 12px}footer{border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:760px){main{padding:16px 12px}nav{align-items:stretch;flex-direction:column;gap:9px;padding:12px 0}.cluster{width:100%}select{min-width:0;flex:1;width:0}.group{align-self:stretch}.group button{flex:1}.row{align-items:stretch;flex-direction:column}.row .group{width:100%}small{font-size:9px;letter-spacing:.11em}header{padding-bottom:12px}.walk{font-size:13px;padding:9px 12px}.tag{bottom:6px;font-size:10px}#right{right:6px}#left{left:6px}}
+@media(orientation:landscape) and (max-height:540px){main{padding-block:4px}header{display:none}nav{padding:5px 0;flex-direction:row;gap:6px}.group button,select{font-size:13px;padding:6px 10px}select{min-width:145px}.cluster{width:auto;gap:4px}#stage{width:min(100%,calc((100svh - 63px) * var(--ratio,16/9)))}.row{margin-top:10px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><small>VirtualHogwarts · 0.1.1</small><h1>Большой зал</h1></div><a class="walk" href="../">Войти в зал <span>↗︎</span></a></header>
+<nav aria-label="Ракурс и свет">
+ <div class="cluster"><button class="step" id="prev" aria-label="Предыдущий ракурс">‹</button><select aria-label="Ракурс" id="pose"></select><button class="step" id="next" aria-label="Следующий ракурс">›</button></div>
+ <div class="group"><button data-light="day">День</button><button data-light="evening">Вечер</button></div>
+</nav>
+<div id="stage">
+ <img id="fresh" alt="Эксперимент 0.1.1"><img id="old" alt="Исходная версия 0.1.0">
+ <div id="cut"></div><span class="tag" id="left">0.1.0</span><span class="tag" id="right"></span>
+ <input type="range" min="0" max="100" value="42" aria-label="Доля исходной версии 0.1.0" id="slider">
+ <output id="wait">Загружаю кадры…</output>
+</div>
+<div class="row">
+ <div class="group"><button data-share="100">0.1.0</button><button data-share="50">Сравнить</button><button data-share="0">0.1.1</button></div>
+ <span id="note"></span>
+ <span>Открыть кадр &nbsp; <a id="prior" target="_blank" rel="noopener">0.1.0 ↗︎</a> &nbsp; <a id="full" target="_blank" rel="noopener">0.1.1 ↗︎</a></span>
+</div>
+<footer>
+ <span>Передвигай границу пальцем или мышью. Свет меняется только в 0.1.1.</span>
+ <a id="open" href="../">Прогулка с этой точки ↗︎</a>
+</footer>
+</main>
+<script>
+const list=[
+ ['nave','Общий вид'],['aisle','Боковой проход'],['masonry','Каменная кладка'],['oak','Дерево и приборы'],
+ ['service','Сервировка'],['fruit','Фрукты и кубки'],['glass','Витраж'],['corbel','Резная консоль'],
+ ['hearth','Камин'],['roof','Зачарованный свод'],['dais','Главное окно'],['doors','Двери'],
+ ['landscape','Телефон · горизонтально'],['portrait','Телефон · вертикально']
+]
+const $=s=>document.querySelector(s),select=$('#pose'),range=$('#slider'),stage=$('#stage')
+const param=new URLSearchParams(location.search)
+let light=param.get('light')==='day'?'day':'evening',ticket=0
+list.forEach(([id,title],i)=>select.add(new Option(String(i+1).padStart(2,'0')+'   '+title,id)))
+select.selectedIndex=Math.max(0,list.findIndex(([id])=>id===param.get('study')))
+function divide(value){
+ range.value=value;stage.style.setProperty('--x',value+'%')
+ $('#cut').hidden=value===0||value===100
+ $('#left').hidden=value<21;$('#right').hidden=value>64
+ for(const b of document.querySelectorAll('[data-share]'))b.setAttribute('aria-pressed',String(Number(b.dataset.share)===(value===0||value===100?value:50)))
+}
+async function display(){
+ const t=++ticket,[id,title]=list[select.selectedIndex],mobile=id==='portrait'||id==='landscape'
+ const touch='touch-'+(id==='portrait'?'portrait':'01')+'.jpg'
+ const before=mobile?'baseline/'+touch:'frames/'+id+'-before.webp'
+ const after=mobile?(light==='day'?'day/':'checks/')+touch:'frames/'+id+'-'+light+'.webp'
+ const walk='../?light='+light+(mobile?'&mode=mobile':'&study='+id)
+ $('#open').href=$('.walk').href=walk
+ $('#right').textContent='0.1.1 · '+(light==='day'?'День':'Вечер')
+ $('#prior').href=before;$('#full').href=after
+ for(const b of document.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(light===b.dataset.light))
+ stage.style.setProperty('--ratio',mobile?(id==='portrait'?'565/1223':'1223/565'):'16/9')
+ $('#note').textContent=mobile?'Chromium · эмуляция касаний · мобильный профиль':'WebGL · 1600 × 900 · полная графика'
+ const status=$('#wait')
+ status.hidden=false;status.textContent='Загружаю кадры…'
+ try{
+  await Promise.all([['#old',before],['#fresh',after]].map(async([sel,src])=>{
+   const img=$(sel);img.src=src;img.alt=title+' · '+(sel==='#old'?'0.1.0':'0.1.1')
+   await img.decode()
+  }))
+  if(ticket!==t)return
+  status.hidden=true
+  try{history.replaceState(null,'','?study='+id+'&light='+light)}catch{}
+ }catch{if(ticket===t)status.textContent='Кадр не загрузился. Обнови страницу.'}
+}
+select.onchange=display
+function step(d){select.selectedIndex=(select.selectedIndex+list.length+d)%list.length;display()}
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1)
+range.oninput=()=>divide(+range.value)
+for(const b of document.querySelectorAll('[data-share]'))b.onclick=()=>divide(+b.dataset.share)
+for(const b of document.querySelectorAll('[data-light]'))b.onclick=()=>{light=b.dataset.light;if(+range.value===100)divide(50);display()}
+divide(42);display()
+</script>
+</body>
+</html>
