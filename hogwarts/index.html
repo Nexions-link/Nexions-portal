@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#080d13">
 <meta name="description" content="Виртуальный Хогвартс — неофициальный проект для свободных прогулок по волшебному замку. Пройди через Большой зал и вестибюль к живым портретам и поворотной лестнице.">
 <title>Виртуальный Хогвартс — Добро пожаловать</title>
-<link rel="preload" as="image" href="hall.webp?v=0.6.0">
+<link rel="preload" as="image" href="hall.webp?v=0.6.1">
 <style>
 @font-face{font-family:'Marck Script';src:url('MarckScript-Regular.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap}
 
@@ -14,7 +14,7 @@
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--ink);color:var(--cream)}
 body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .page{min-height:100vh;min-height:100svh;position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;padding:max(24px,env(safe-area-inset-top)) max(48px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(48px,env(safe-area-inset-left))}
-.art,.shade{position:absolute;inset:0;z-index:-2;pointer-events:none}.art{background-image:url(hall.webp?v=0.6.0);background-size:cover;background-position:center 43%;background-color:#16202b}
+.art,.shade{position:absolute;inset:0;z-index:-2;pointer-events:none}.art{background-image:url(hall.webp?v=0.6.1);background-size:cover;background-position:center 43%;background-color:#16202b}
 .shade{z-index:-1;background:linear-gradient(180deg,rgba(5,9,15,.72) 0%,rgba(7,12,18,.07) 28%,rgba(7,12,18,.16) 42%,rgba(5,8,13,.84) 72%,#080d13 100%),linear-gradient(90deg,rgba(6,8,12,.28),transparent 25%,transparent 75%,rgba(6,8,12,.28));}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative}
 .brand{display:flex;align-items:center;gap:12px;letter-spacing:.17em;font-size:10px;font-weight:650;text-transform:uppercase;color:#e9d7b6}
@@ -43,16 +43,16 @@ h1 span{display:block;font-size:.47em;letter-spacing:.005em;font-weight:400;line
 <div class="brand">
 <svg class="crest" viewBox="0 0 44 52" fill="none" aria-hidden="true"><path d="M22 3 41 9v19c0 9-7 16-19 21C10 44 3 37 3 28V9L22 3Z" stroke="#d7b67b" stroke-width="1.3"/><path d="M22 8 36 12v17c0 6-5 11-14 15C13 40 8 35 8 29V12l14-4Z" stroke="#d7b67b" stroke-width=".65"/><path d="M11 34h22M14 34V23l5-4v15M25 34V16l5-5 5 5v18M19 34v-7l3-2 3 2v7M29 21h2v4h-2z" stroke="#d7b67b" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 14l1.5-2.7L15 14l-1.5 2.7L12 14Z" fill="#d7b67b"/></svg>
 <span>Nexions · Виртуальные миры</span>
-</div><div class="version"><i class="dot"></i> Версия 0.6.0</div>
+</div><div class="version"><i class="dot"></i> Версия 0.6.1</div>
 </header>
 <main class="main">
 <p class="kicker"><i class="rule"></i> Добро пожаловать <i class="rule"></i></p>
 <h1><span>Виртуальный</span>Хогвартс</h1>
 <p class="intro">Из Большого зала выйди в вестибюль и поверни налево. За западной дверью коридор ведёт мимо учительской в главный двор.</p>
-<a class="enter" id="enter" href="great-hall.html?v=0.6.0">Войти в Хогвартс</a>
+<a class="enter" id="enter" href="great-hall.html?v=0.6.1">Войти в Хогвартс</a>
 <p class="details">Девять локаций · ПК и мобильные устройства</p>
 </main>
 <footer class="foot"><p>Неофициальный фан-проект.<br><span class="foot-note">На фоне — кадр из текущей версии.</span></p><a href="/">Nexions.ru</a></footer>
 </div>
-<script>const query=new URLSearchParams(location.search);query.set('v','0.6.0');document.getElementById("enter").href="great-hall.html?"+query+location.hash;</script>
+<script>const query=new URLSearchParams(location.search);query.set('v','0.6.1');document.getElementById("enter").href="great-hall.html?"+query+location.hash;</script>
 </body></html>
