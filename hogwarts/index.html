@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#080d13">
 <meta name="description" content="Виртуальный Хогвартс — неофициальный проект для свободных прогулок по волшебному замку. Пройди через Большой зал и вестибюль к живым портретам и поворотной лестнице.">
 <title>Виртуальный Хогвартс — Добро пожаловать</title>
-<link rel="preload" as="image" href="hall.webp?v=0.7.0">
+<link rel="preload" as="image" href="hall.webp?v=0.9.0">
 <style>
 @font-face{font-family:'Marck Script';src:url('MarckScript-Regular.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap}
 
@@ -14,7 +14,7 @@
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--ink);color:var(--cream)}
 body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .page{min-height:100vh;min-height:100svh;position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;padding:max(24px,env(safe-area-inset-top)) max(48px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(48px,env(safe-area-inset-left))}
-.art,.shade{position:absolute;inset:0;z-index:-2;pointer-events:none}.art{background-image:url(hall.webp?v=0.7.0);background-size:cover;background-position:center 43%;background-color:#16202b}
+.art,.shade{position:absolute;inset:0;z-index:-2;pointer-events:none}.art{background-image:url(hall.webp?v=0.9.0);background-size:cover;background-position:center 43%;background-color:#16202b}
 .shade{z-index:-1;background:linear-gradient(180deg,rgba(5,9,15,.72) 0%,rgba(7,12,18,.07) 28%,rgba(7,12,18,.16) 42%,rgba(5,8,13,.84) 72%,#080d13 100%),linear-gradient(90deg,rgba(6,8,12,.28),transparent 25%,transparent 75%,rgba(6,8,12,.28));}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative}
 .brand{display:flex;align-items:center;gap:12px;letter-spacing:.17em;font-size:10px;font-weight:650;text-transform:uppercase;color:#e9d7b6}
@@ -34,7 +34,7 @@ h1 span{display:block;font-size:.47em;letter-spacing:.005em;font-weight:400;line
 @media(max-width:650px){.page{padding:max(20px,env(safe-area-inset-top)) 22px max(20px,env(safe-area-inset-bottom));}.art{background-position:50% 0%;background-size:auto 78%;background-repeat:no-repeat}.shade{background:linear-gradient(180deg,#080d13a6 0%,#080d1310 16%,#080d1333 28%,#080d1380 44%,#080d13 71%)}.top{gap:8px}.brand{font-size:9px;line-height:1.5;letter-spacing:.13em;gap:8px}.crest{width:28px;height:34px}.version{font-size:10px;letter-spacing:.065em}.main{padding-top:clamp(112px,21vh,205px);padding-bottom:32px}.kicker{font-size:10px;letter-spacing:.19em;gap:10px;margin-bottom:12px}h1{font-size:clamp(53px,14.6vw,77px);margin-bottom:17px}h1 span{font-size:.49em}.intro{max-width:330px;margin-bottom:20px}.enter{min-width:0;width:min(320px,100%);padding:12px 18px;min-height:58px}.details{font-size:11px}.foot{font-size:10px;align-items:flex-start}.foot p:first-child{max-width:210px}}
 @media(max-height:550px) and (orientation:landscape){.page{padding:12px 24px}.main{padding-top:35px;padding-bottom:14px}h1{font-size:55px;margin-bottom:8px}.kicker{margin-bottom:4px}.intro{font-size:14px;margin-bottom:10px}.enter{min-height:43px;padding:7px 22px;font-size:24px}.details{margin-top:9px}.foot{padding-top:7px}.crest{height:28px;width:24px}}
 @media(prefers-reduced-motion:reduce){.enter{transition:none}}
-</style>
+.modes{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.modes .enter{font-size:clamp(22px,3.4vw,28px);padding:9px 17px;min-width:256px}#trial{background:linear-gradient(135deg,#19241eec,#17201a);color:#f1d89d}@media(max-height:510px){.modes .enter{width:auto;min-width:200px}.main{padding-top:10px}}@media(max-width:570px){.main{padding-top:12vh}.modes{gap:9px}}</style>
 </head>
 <body>
 <div class="page">
@@ -43,16 +43,16 @@ h1 span{display:block;font-size:.47em;letter-spacing:.005em;font-weight:400;line
 <div class="brand">
 <svg class="crest" viewBox="0 0 44 52" fill="none" aria-hidden="true"><path d="M22 3 41 9v19c0 9-7 16-19 21C10 44 3 37 3 28V9L22 3Z" stroke="#d7b67b" stroke-width="1.3"/><path d="M22 8 36 12v17c0 6-5 11-14 15C13 40 8 35 8 29V12l14-4Z" stroke="#d7b67b" stroke-width=".65"/><path d="M11 34h22M14 34V23l5-4v15M25 34V16l5-5 5 5v18M19 34v-7l3-2 3 2v7M29 21h2v4h-2z" stroke="#d7b67b" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 14l1.5-2.7L15 14l-1.5 2.7L12 14Z" fill="#d7b67b"/></svg>
 <span>Nexions · Виртуальные миры</span>
-</div><div class="version"><i class="dot"></i> Версия 0.7.0</div>
+</div><div class="version"><i class="dot"></i> Версия 0.9.0</div>
 </header>
 <main class="main">
 <p class="kicker"><i class="rule"></i> Добро пожаловать <i class="rule"></i></p>
 <h1><span>Виртуальный</span>Хогвартс</h1>
-<p class="intro">Из Большого зала выйди в вестибюль и поверни налево. В западном коридоре слева — кабинет смотрителя и спуск, справа — арка учительской.</p>
-<a class="enter" id="enter" href="great-hall.html?v=0.7.0">Войти в Хогвартс</a>
-<p class="details">Одиннадцать локаций · ПК и мобильные устройства</p>
+<p class="intro">Исследуй замок в своём темпе или открой дневник и пройди первое испытание в темницах.</p>
+<div class="modes"><a class="enter" id="enter" href="great-hall.html?v=0.9.0">Свободная прогулка</a><a class="enter" id="trial" href="great-hall.html?v=0.9.0&amp;story=muggle">Испытание магла</a></div>
+<p class="details">Четырнадцать локаций · ПК и мобильные устройства</p>
 </main>
 <footer class="foot"><p>Неофициальный фан-проект.<br><span class="foot-note">На фоне — кадр из текущей версии.</span></p><a href="/">Nexions.ru</a></footer>
 </div>
-<script>const query=new URLSearchParams(location.search);query.set('v','0.7.0');document.getElementById("enter").href="great-hall.html?"+query+location.hash;</script>
+<script>const query=new URLSearchParams(location.search);query.delete('story');query.set('v','0.9.0');document.getElementById("enter").href="great-hall.html?"+query+location.hash;</script>
 </body></html>
